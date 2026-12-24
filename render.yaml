@@ -1,0 +1,14 @@
+# Déploiement Render : un service qui sert l'API et l'interface. DATABASE_URL se saisit dans Render (Neon par exemple).
+services:
+  - type: web
+    name: comparateur-prix
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: DATABASE_URL, sync: false }

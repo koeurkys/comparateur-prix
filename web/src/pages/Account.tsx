@@ -1,0 +1,59 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { api, type User } from "../api";
+import { useApp, useFormat } from "../context";
+import { Dialog, ErrorText, useAction } from "../ui";
+
+export function LoginRequired({ reason }: { reason: string }) {
+  return <><p>Connectez-vous {reason}.</p><AuthForm /></>;
+}
+
+export function AuthForm() {
+  const client = useQueryClient();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [form, setForm] = useState({ email: "", password: "", displayName: "" });
+  const go = useAction(() => api<{ user: User }>(`/auth/${mode}`, { body: form }), [], (r) => client.setQueryData(["me"], { user: r.user }));
+  const register = mode === "register";
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); go.mutate(undefined); }}>
+      <div className="segmented" role="group" aria-label="Compte"><button type="button" aria-pressed={!register} onClick={() => { setMode("login"); go.reset(); }}>J'ai un compte</button><button type="button" aria-pressed={register} onClick={() => { setMode("register"); go.reset(); }}>Créer un compte</button></div>
+      {register && <label>Prénom<input required maxLength={60} autoComplete="given-name" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></label>}
+      <label>Adresse e-mail<input required type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+      <label>Mot de passe{register && <span className="muted">10 caractères au moins</span>}<input required type="password" minLength={register ? 10 : undefined} autoComplete={register ? "new-password" : "current-password"} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+      <ErrorText error={go.error} />
+      <button className="btn primary" disabled={go.isPending}>{register ? "Créer mon compte" : "Se connecter"}</button>
+    </form>
+  );
+}
+
+export function AccountPage() {
+  const { user, position, locate, forgetPosition, settings, updateSettings } = useApp();
+  const f = useFormat();
+  const client = useQueryClient();
+  const [cost, setCost] = useState(settings.costPerKm ? String(settings.costPerKm) : "");
+  const [geoError, setGeoError] = useState<Error | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [password, setPassword] = useState("");
+  // Sur un appareil partagé, rien du compte précédent ne doit rester en mémoire.
+  const signedOut = () => { client.removeQueries({ predicate: (q) => ["lists", "list", "basket", "reviews"].includes(String(q.queryKey[0])) }); client.setQueryData(["me"], { user: null }); };
+  const logout = useAction(() => api("/auth/logout", { method: "POST" }), [], signedOut);
+  const remove = useAction(() => api("/me/delete", { body: { password } }), [], () => { setClosing(false); signedOut(); });
+  return (
+    <div className="narrow">
+      <h1>{user ? `Bonjour ${user.displayName}` : "Votre compte"}</h1>
+      {!user ? <><p>Un compte permet de créer des listes, de les partager et de signaler des prix. La recherche reste libre.</p><AuthForm /></> : <>
+        <p className="muted">{user.email}</p>
+        <div className="actions">{user.role === "admin" && <Link className="btn primary" to="/releves">Prix à vérifier</Link>}<button className="btn" onClick={() => logout.mutate(undefined)}>Se déconnecter</button></div><ErrorText error={logout.error} /></>}
+      <section><h2>Trajets</h2>
+        <p className="muted">Votre position sert à calculer les distances. Elle est arrondie et n'est pas enregistrée.</p>
+        {position ? <button className="btn" onClick={forgetPosition}>Ne plus utiliser ma position</button> : <button className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Utiliser ma position</button>}
+        <ErrorText error={geoError} />
+        <form className="form" onSubmit={(e) => e.preventDefault()}><label>Coût d'un kilomètre ({f.currencyLabel})<input inputMode="decimal" value={cost} placeholder="0" onChange={(e) => { setCost(e.target.value); const v = f.parseMoney(e.target.value); updateSettings({ costPerKm: v && v > 0 ? Math.min(v, 100_000) : 0 }); }} /></label></form>
+      </section>
+      {user && <section><h2>Supprimer mon compte</h2><p className="muted">Vos listes seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><button className="btn danger" onClick={() => setClosing(true)}>Supprimer mon compte</button></section>}
+      {closing && <Dialog title="Supprimer votre compte ?" onClose={() => setClosing(false)}><form className="form" onSubmit={(e) => { e.preventDefault(); remove.mutate(undefined); }}>
+        <p>Cette action est définitive.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
+    </div>
+  );
+}

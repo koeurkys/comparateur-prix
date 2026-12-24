@@ -1,0 +1,9 @@
+# Base PostgreSQL pour le développement : docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: prix, POSTGRES_PASSWORD: prix, POSTGRES_DB: prix }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["donnees:/var/lib/postgresql/data"]
+volumes:
+  donnees:

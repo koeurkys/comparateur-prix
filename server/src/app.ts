@@ -35,10 +35,11 @@ const uuid = (req: FastifyRequest, key = "id") => {
 };
 
 export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: boolean } = {}) {
+  const proxies = Number(process.env.TRUSTED_PROXIES ?? 1);
   const app = Fastify({
     logger: options.logger ?? false,
-    // Un seul relais (l'hébergeur) est cru pour l'adresse IP du visiteur.
-    trustProxy: (_address, hop) => hop < 1,
+    // Nombre de relais de l'hébergeur à croire pour connaître l'adresse IP du visiteur.
+    trustProxy: (_address, hop) => hop < proxies,
   });
   const cache = new Cache();
   const origins = (process.env.CORS_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);

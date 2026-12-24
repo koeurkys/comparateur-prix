@@ -45,6 +45,7 @@ export interface SearchFilters {
   area?: string;
   maxPrice?: number;
   maxDistanceKm?: number;
+  /** Garde les produits dont le meilleur prix actuel est une promotion : une remise qui reste plus chère qu'ailleurs n'est pas une bonne affaire. */
   promoOnly?: boolean;
   sort?: "relevance" | "price" | "unit_price" | "discount";
   limit?: number;
@@ -84,7 +85,7 @@ export async function searchProducts(db: Db, f: SearchFilters, position: Positio
   const prices = await loadPrices(db, rows.map((r) => r.id), position, now, f.area);
   let products = rows.map((r) => toSummary(r, prices.get(r.id) ?? []));
 
-  const priceFilter = f.storeId || f.maxPrice || f.maxDistanceKm || f.promoOnly;
+  const priceFilter = f.storeId || f.maxPrice || f.maxDistanceKm;
   if (priceFilter) {
     products = products
       .map((p) => ({
@@ -92,17 +93,17 @@ export async function searchProducts(db: Db, f: SearchFilters, position: Positio
         prices: p.prices.filter((x) =>
           (!f.storeId || x.storeId === f.storeId)
           && (!f.maxDistanceKm || (x.distanceKm !== null && x.distanceKm <= f.maxDistanceKm))
-          && (!f.maxPrice || (x.current && x.amount <= f.maxPrice))
-          && (!f.promoOnly || (x.current && x.promo !== null))),
+          && (!f.maxPrice || (x.current && x.amount <= f.maxPrice))),
       }))
       .filter((p) => p.prices.length > 0);
   }
   const best = (p: ProductSummary) => p.prices.find((x) => x.current);
+  if (f.promoOnly) products = products.filter((p) => best(p)?.promo);
   const by = (value: (p: ProductSummary) => number | undefined) =>
     products.sort((a, b) => (value(a) ?? Infinity) - (value(b) ?? Infinity));
   if (f.sort === "price") by((p) => best(p)?.amount);
   if (f.sort === "unit_price") by((p) => best(p)?.unitPrice);
-  if (f.sort === "discount") by((p) => -Math.max(0, ...p.prices.filter((x) => x.current).map((x) => x.promo?.percent ?? 0)));
+  if (f.sort === "discount") by((p) => -(best(p)?.promo?.percent ?? 0));
 
   const offset = f.offset ?? 0;
   return { total: products.length, products: products.slice(offset, offset + (f.limit ?? 24)) };

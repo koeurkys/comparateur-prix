@@ -207,7 +207,11 @@ it("la démonstration se charge deux fois et se retire sans toucher au reste", a
   const loaded = await count();
   await seedDemo(db);
   expect(await count()).toEqual(loaded);
-  expect((await call("GET", "/api/products?area=Tahiti&promoOnly=true&sort=discount")).body.total).toBeGreaterThan(3);
+  // Seules restent les promotions qui battent aussi les prix des autres magasins, de la plus forte à la plus faible.
+  const offers = (await call("GET", "/api/products?area=Tahiti&promoOnly=true&sort=discount")).body.products;
+  const percents = offers.map((p: any) => p.prices[0].promo.percent);
+  expect(percents.length).toBeGreaterThan(3);
+  expect(percents).toEqual([...percents].sort((x, y) => y - x));
   await removeDemo(db);
   expect(await count()).toEqual(before);
 });
