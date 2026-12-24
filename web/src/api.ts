@@ -24,7 +24,7 @@ export interface Seller {
 }
 export interface SellerComparison { sellers: Seller[]; categories: { slug: string; name: string; percent: number }[] }
 export type Basis = "fixed" | "hour" | "day" | "km" | "m2" | "quote";
-export interface Trade { id: number; slug: string; name: string; icon: string | null; familyId: number | null; familyName: string | null; approved: boolean; providers?: number }
+export interface Trade { id: number; slug: string; name: string; icon: string | null; familyId: number | null; familyName: string | null; approved: boolean; providers?: number; priced?: number }
 export interface TradeFamily extends Trade { trades: Trade[] }
 export interface Criterion { id: number; name: string; kind: "choice" | "yes_no"; options: string[] }
 export type Attributes = Record<string, true | string[]>;
@@ -38,7 +38,8 @@ export interface ProviderResult {
 }
 export interface TradeResults { trade: Trade; criteria: Criterion[]; bases: Basis[]; total: number; providers: ProviderResult[] }
 export interface Provider {
-  id: number; name: string; description: string; area: string; address: string; phone: string; hidden: boolean; isDemo: boolean; source: string | null;
+  id: number; name: string; description: string; area: string; address: string; phone: string; hidden: boolean; isDemo: boolean;
+  source: { name: string; license: string | null; url: string | null; date: string | null } | null;
   canEdit: boolean; photos: string[]; trades: (Trade & { criteria: Criterion[] })[]; offers: Offer[];
 }
 export interface HistoryPoint { storeId: number; storeName: string; amount: number; isPromo: boolean; observedAt: string }

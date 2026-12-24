@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Baby, BookOpen, BrickWall, BriefcaseBusiness, Calculator, Camera, Car, Check, ChefHat, ChevronRight, Droplets, Dumbbell, Flower2, Gem, Globe, GraduationCap, Hammer, HeartHandshake,
   KeyRound, Languages, Laptop, Map as MapIcon, Music, PaintRoller, PartyPopper, PawPrint, Plus, Ruler, Sailboat, Scissors, Search, SlidersHorizontal, Smartphone, Snowflake, Sparkles, SprayCan,
@@ -29,13 +29,16 @@ export const BASIS: Record<Basis, { label: string; suffix: string }> = {
 export const formatDuration = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}`;
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-export const useTrades = () => useQuery({ queryKey: ["trades"], queryFn: () => api<{ families: TradeFamily[] }>("/trades"), staleTime: 60_000 });
+export function useTrades() {
+  const { area } = useApp().place;
+  return useQuery({ queryKey: ["trades", area], queryFn: () => api<{ families: TradeFamily[] }>("/trades", { query: { area } }), staleTime: 60_000, placeholderData: keepPreviousData });
+}
 export function findTrades(families: TradeFamily[], q: string) {
   const text = plain(q);
   return text.length < 3 ? [] : families.flatMap((f) => f.trades).filter((t) => plain(`${t.name} ${t.familyName}`).includes(text));
 }
 /** Les métiers où l'on peut déjà comparer viennent d'abord. */
-export const popularTrades = (families: TradeFamily[]) => families.flatMap((f) => f.trades).sort((a, b) => (b.providers ?? 0) - (a.providers ?? 0));
+export const popularTrades = (families: TradeFamily[]) => families.flatMap((f) => f.trades).sort((a, b) => (b.priced ?? 0) - (a.priced ?? 0) || (b.providers ?? 0) - (a.providers ?? 0));
 
 export function ServicePrice({ price, outdated }: { price: ProviderResult["price"]; outdated?: boolean }) {
   const f = useFormat();
@@ -88,6 +91,18 @@ function useTradeResults() {
   return { slug, params, setParams, get, query, place, criteria };
 }
 
+interface Directory { total: number; providers: { id: number; name: string; address: string }[] }
+function useDirectory(slug: string, area: string) {
+  const [q, setQ] = useState("");
+  const query = useInfiniteQuery({
+    queryKey: ["directory", slug, area, q], placeholderData: keepPreviousData, initialPageParam: 0,
+    queryFn: ({ pageParam }) => api<Directory>(`/trades/${slug}/directory`, { query: { area, q, offset: pageParam } }),
+    getNextPageParam: (last, pages) => { const loaded = pages.reduce((n, p) => n + p.providers.length, 0); return loaded < last.total ? loaded : undefined; },
+  });
+  const providers = query.data?.pages.flatMap((p) => p.providers) ?? [];
+  return { q, setQ, query, providers, total: query.data?.pages[0]?.total ?? 0, shown: !!q || providers.length > 0 };
+}
+
 export function TradePage() {
   const { slug, params, setParams, get, query, place, criteria } = useTradeResults();
   const f = useFormat();
@@ -98,7 +113,8 @@ export function TradePage() {
     value ? next.set(key, value) : next.delete(key);
     return next;
   }, { replace: true });
-  if (query.isPending) return <Loading />;
+  const directory = useDirectory(slug, place.area);
+  if (query.isPending || directory.query.isPending) return <Loading />;
   if (query.error) return <Empty title="Métier indisponible"><p>{query.error.message}</p><Link className="btn" to="/services">Voir tous les métiers</Link></Empty>;
   const { trade, providers, total, bases } = query.data;
   const active = [...params].filter(([k, v]) => k !== "sort" && v).length;
@@ -127,9 +143,18 @@ export function TradePage() {
         {total > 0 && <div className="result-head"><b>{providers.length} professionnel{providers.length > 1 ? "s" : ""}</b>
           {active > 0 && <button className="btn small" onClick={() => setParams({}, { replace: true })}>Effacer les filtres</button>}</div>}
         {!providers.length ? total ? <Empty title="Aucune formule ne correspond"><p>Essayez avec moins de filtres.</p></Empty>
-          : <Empty title="Pas encore de professionnel ici"><p>Vous exercez ce métier ? Présentez vos tarifs.</p><Link className="btn primary" to="/ma-fiche">Créer ma fiche</Link></Empty>
+          : !directory.shown && <Empty title="Pas encore de professionnel ici"><p>Vous exercez ce métier ? Présentez vos tarifs.</p><Link className="btn primary" to="/ma-fiche">Créer ma fiche</Link></Empty>
           : <div className="rows" data-stale={query.isPlaceholderData || undefined}>{providers.map((p) => <ProviderCard key={p.id} provider={p} trade={trade} picked={picked.includes(p.id)} onPick={() => toggle(p.id)} />)}</div>}
       </section>
+      {directory.shown && <section>
+        <div><h2>{total ? "Autres professionnels" : "Professionnels"}</h2><p className="muted">Leurs tarifs ne sont pas encore connus.</p></div>
+        <div className="search" role="search"><Search size={22} aria-hidden /><input type="search" value={directory.q} onChange={(e) => directory.setQ(e.target.value)} placeholder="Nom ou commune" aria-label="Nom ou commune" /></div>
+        {directory.providers.length ? <div className="menu">{directory.providers.map((p) => <Link key={p.id} to={`/pro/${p.id}`}><span><b>{p.name}</b>{p.address && <><br /><span className="muted">{p.address}</span></>}</span><ChevronRight className="chevron" size={20} aria-hidden /></Link>)}</div>
+          : <p className="muted">Aucun professionnel ne correspond.</p>}
+        {directory.query.hasNextPage && <button className="btn" disabled={directory.query.isFetching} onClick={() => directory.query.fetchNextPage()}>Voir plus ({directory.total - directory.providers.length} autres)</button>}
+        <ErrorText error={directory.query.error} />
+        <p className="muted">Source : <a href="https://www.data.gouv.fr/datasets/repertoire-des-entreprises">Répertoire des entreprises, ISPF</a>, licence ODbL.</p>
+      </section>}
       {shown.length > 0 && <div className="compare-bar"><button className="btn" onClick={() => setPicked([])}>Annuler</button>
         {shown.length > 1 ? <Link className="btn primary" to={`/services/${slug}/comparer?${compare}`}>Comparer ({shown.length})</Link> : <button className="btn primary" disabled>Choisissez-en un autre</button>}</div>}
     </>

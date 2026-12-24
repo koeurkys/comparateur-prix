@@ -51,8 +51,9 @@ export function ProviderPage() {
           {p.offers.length > 0 && <button className="btn small" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined)}><Check size={18} aria-hidden />Mes tarifs sont à jour</button>}
           <button className="btn small primary" onClick={() => setDialog("offer")}><Plus size={18} aria-hidden />Ajouter une formule</button></div>}</div>
         <ErrorText error={confirm.error ?? removeOffer.error} />
-        {!p.offers.length && <Empty title="Aucun tarif pour le moment">{p.canEdit && <p>Ajoutez au moins une formule pour apparaître dans les résultats.</p>}</Empty>}
-        {p.trades.map((t) => <div key={t.id} className="form">{p.trades.length > 1 && <h3>{t.name}</h3>}
+        {!p.offers.length && <Empty title="Tarif non communiqué">{p.canEdit ? <p>Ajoutez au moins une formule pour apparaître dans les comparaisons.</p>
+          : p.source && <><p>C'est votre entreprise ? Créez votre fiche pour présenter vos tarifs et vos photos.</p><Link className="btn" to="/ma-fiche">Créer ma fiche</Link></>}</Empty>}
+        {p.offers.length > 0 && p.trades.map((t) => <div key={t.id} className="form">{p.trades.length > 1 && <h3>{t.name}</h3>}
           {!t.approved && <p className="warn">« {t.name} » est un nouveau métier. Vos formules seront visibles dans les recherches après l'accord de l'équipe.</p>}
           <ul className="offers">{p.offers.filter((o) => o.tradeId === t.id).map((o) => <li key={o.id} className={o.current ? "" : "old"}>
             <div><strong>{o.name}</strong>{o.description && <span>{o.description}</span>}
@@ -62,7 +63,7 @@ export function ProviderPage() {
               {p.canEdit && <div className="actions"><button className="btn small" onClick={() => setDialog(o)}>Modifier</button><button className="btn small danger" onClick={() => removeOffer.mutate(o)} aria-label={`Supprimer ${o.name}`}>Supprimer</button></div>}</div>
             <div className="offer-price">{o.isMinimum && <span className="muted">À partir de</span>}<b>{o.amount === null ? "Sur devis" : f.money(o.amount)}</b>{BASIS[o.basis].suffix && <span className="muted">{BASIS[o.basis].suffix}</span>}</div>
           </li>)}</ul></div>)}
-        <p className="muted">{p.source ? `Fiche issue de : ${p.source}.` : p.isDemo ? "Professionnel fictif, pour la démonstration." : "Informations fournies par le professionnel."}</p>
+        <p className="muted">{p.source ? <>Source : <a href={p.source.url ?? undefined}>{p.source.name}</a>{p.source.license && `, licence ${p.source.license}`}{p.source.date && `, mise à jour ${ago(p.source.date)}`}.</> : p.isDemo ? "Professionnel fictif, pour la démonstration." : "Informations fournies par le professionnel."}</p>
         {p.canEdit && <button className="btn danger" onClick={() => setDialog("delete")}>Supprimer la fiche</button>}
       </section>
       {dialog === "profile" && <Dialog title="Modifier la fiche" onClose={() => setDialog(null)}><ProfileForm provider={p} onDone={() => setDialog(null)} /></Dialog>}
