@@ -215,3 +215,16 @@ it("la démonstration se charge deux fois et se retire sans toucher au reste", a
   await removeDemo(db);
   expect(await count()).toEqual(before);
 });
+
+it("la limite d'essais est propre à chaque visiteur derrière les relais de l'hébergeur", async () => {
+  process.env.TRUSTED_PROXIES = "3";
+  const hosted = await buildApp(db);
+  delete process.env.TRUSTED_PROXIES;
+  const remaining = async (forwarded: string) =>
+    Number((await hosted.inject({ url: "/api/health", headers: { "x-forwarded-for": `${forwarded}, 172.68.0.1, 10.0.0.1` } })).headers["x-ratelimit-remaining"]);
+  expect(await remaining("198.51.100.1")).toBe(299);
+  expect(await remaining("198.51.100.2")).toBe(299);
+  // Une adresse ajoutée par le visiteur lui-même ne remet pas son compteur à zéro.
+  expect(await remaining("203.0.113.9, 198.51.100.1")).toBe(298);
+  await hosted.close();
+});
