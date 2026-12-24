@@ -126,7 +126,14 @@ async function underReview(db: Db, sourceId: number, storeId: number, productId:
 async function productFor(db: Db, sourceId: number, url: string, category: string, item: CollectedItem): Promise<number | null> {
   const linked = (await db.query(
     `UPDATE collected_products SET page_url = $3 WHERE source_id = $1 AND external_id = $2 RETURNING product_id`, [sourceId, item.externalId, url])).rows[0];
-  if (linked) return linked.product_id;
+  if (linked) {
+    // Le nom suit celui du site, sauf si un autre produit le porte déjà. Un produit ajouté par une personne garde le sien.
+    await db.query(
+      `UPDATE products p SET name = $2 WHERE id = $1 AND name <> $2 AND created_by IS NULL AND NOT EXISTS (
+         SELECT 1 FROM products o WHERE o.id <> p.id AND normalize_text(o.name) = normalize_text($2) AND normalize_text(o.brand) = normalize_text(p.brand) AND o.quantity = p.quantity AND o.unit = p.unit)`,
+      [linked.product_id, item.name]);
+    return linked.product_id;
+  }
   // Un article en rupture que l'on n'a jamais vu en vente n'apporte aucun prix.
   if (item.amount === null) return null;
   const identity = [item.name, item.brand, item.quantity, item.unit, item.gtin];
