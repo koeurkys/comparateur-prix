@@ -58,7 +58,7 @@ function Shell() {
             : config.areas[0] && <span className="area">{config.areas[0].name}</span>}
         </div>
       </header>
-      {config.demo && <p className="demo" role="note"><b>Démonstration :</b> tous les prix sont fictifs</p>}
+      {config.demo && <p className="demo" role="note"><b>Démonstration :</b> les magasins et pros nommés « Démo » sont fictifs</p>}
       <main id="contenu">
         <Suspense fallback={<Loading />}>
           <Routes>
