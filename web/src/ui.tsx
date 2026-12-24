@@ -5,15 +5,16 @@ import { Link } from "react-router";
 import { type Product, type Status } from "./api";
 import { ago, formatKm, formatPack, unitLabel, useFormat } from "./context";
 
-export const STATUS: Record<Status, { label: string; hint: string; icon: typeof Check }> = {
-  verified: { label: "Prix vérifié", hint: "Vu depuis 7 jours au plus, par une source fiable ou par plusieurs personnes.", icon: ShieldCheck },
-  recent: { label: "Collecté récemment", hint: "Vu depuis 14 jours au plus, sans confirmation.", icon: Clock },
-  unverified: { label: "Non vérifié", hint: "Trop ancien ou douteux : le prix en magasin a pu changer.", icon: CircleHelp },
-  promo_expired: { label: "Promotion expirée", hint: "La promotion est terminée. Le prix affiché est le dernier prix normal connu.", icon: TicketX },
+export const STATUS: Record<Status, { label: string; short: string; hint: string; icon: typeof Check }> = {
+  verified: { label: "Prix vérifié", short: "Vérifié", hint: "Vu depuis 7 jours au plus, par une source fiable ou par plusieurs personnes.", icon: ShieldCheck },
+  recent: { label: "Collecté récemment", short: "Relevé", hint: "Vu depuis 14 jours au plus, sans confirmation.", icon: Clock },
+  unverified: { label: "Non vérifié", short: "Non vérifié, vu", hint: "Trop ancien ou douteux : le prix en magasin a pu changer.", icon: CircleHelp },
+  promo_expired: { label: "Promotion expirée", short: "Promo expirée, vu", hint: "La promotion est terminée. Le prix affiché est le dernier prix normal connu.", icon: TicketX },
 };
-export function StatusBadge({ status }: { status: Status }) {
-  const { label, hint, icon: Icon } = STATUS[status];
-  return <span className={`status ${status}`} title={hint}><Icon size={14} aria-hidden />{label}</span>;
+/** Le statut et l'âge d'un prix vont toujours ensemble : un prix ancien ne passe jamais pour actuel. */
+export function Freshness({ price }: { price: Product["prices"][0] }) {
+  const { short, hint, icon: Icon } = STATUS[price.status];
+  return <span className={`status ${price.status}`} title={hint}><Icon size={14} aria-hidden /><span>{short} {ago(price.lastVerifiedAt)}</span></span>;
 }
 
 const ICONS: Record<string, typeof Check> = {
@@ -24,50 +25,39 @@ export function CategoryIcon({ slug, size = 20 }: { slug: string | null; size?: 
   const Icon = ICONS[slug ?? ""] ?? Package;
   return <Icon size={size} aria-hidden />;
 }
-export function ProductImage({ product, large }: { product: Product; large?: boolean }) {
+export function ProductImage({ product, promo }: { product: Product; promo?: Product["prices"][0]["promo"] }) {
   return (
-    <div className={`product-image${large ? " large" : ""}`}>
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <CategoryIcon slug={product.category} size={large ? 56 : 30} />}
+    <div className="product-image">
+      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <CategoryIcon slug={product.category} size={44} />}
+      {promo && <span className="promo-badge">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
     </div>
   );
 }
 
-/** Une ligne de résultat : le meilleur prix actuel, présenté comme une étiquette de rayon. */
+/** Une carte de résultat : le meilleur prix actuel, où le trouver et de quand il date. */
 export function ProductRow({ product }: { product: Product }) {
   const f = useFormat();
-  const current = product.prices.filter((p) => p.current);
-  const best = current[0];
+  const best = product.prices.find((p) => p.current);
   const last = product.prices[0];
-  const highest = current.at(-1);
   return (
     <Link to={`/produit/${product.id}`} className="product-row">
-      <ProductImage product={product} />
-      <div className="product-info">
-        <strong>{product.name}</strong>
-        <span className="muted">{[product.brand, formatPack(product.quantity, product.unit)].filter(Boolean).join(", ")}</span>
-        {best ? <>
-          <span>{best.storeName}{best.distanceKm !== null && <span className="muted"> à {formatKm(best.distanceKm)}</span>}</span>
-          <span className="row-meta"><StatusBadge status={best.status} /><span className="muted">{ago(best.lastVerifiedAt)}</span></span>
-          {highest && highest.amount > best.amount && <span className="muted">Jusqu'à {f.money(highest.amount)} ailleurs, {current.length} magasins comparés</span>}
-        </> : last ? <span className="row-meta"><StatusBadge status={last.status} /><span className="muted">Vu {ago(last.lastVerifiedAt)}</span></span>
-          : <span className="muted">Aucun prix relevé ici pour le moment</span>}
-      </div>
-      {best ? <PriceTag amount={best.amount} unit={`${f.money(best.unitPrice)} ${unitLabel(product.unit)}`} promo={best.promo} />
-        : last && <div className="old-price"><span>Dernier prix connu</span><b>{f.money(last.amount)}</b></div>}
+      <ProductImage product={product} promo={best?.promo} />
+      <strong>{product.name}</strong>
+      <span className="muted">{[product.brand, formatPack(product.quantity, product.unit)].filter(Boolean).join(", ")}</span>
+      {best ? <>
+        <Price price={best} />
+        {best.unitPrice !== best.amount && <span className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</span>}
+        <span className="muted">{best.storeName}{best.distanceKm !== null && ` à ${formatKm(best.distanceKm)}`}</span>
+        <Freshness price={best} />
+      </> : last ? <><span className="price old">Dernier prix : {f.money(last.amount)}</span><Freshness price={last} /></>
+        : <span className="muted">Pas encore de prix ici</span>}
     </Link>
   );
 }
 
-export function PriceTag({ amount, unit, promo, large }: { amount: number; unit: string; promo?: Product["prices"][0]["promo"]; large?: boolean }) {
+export function Price({ price }: { price: Product["prices"][0] }) {
   const f = useFormat();
-  return (
-    <div className={`tag${large ? " large" : ""}`}>
-      {promo && <span className="tag-promo">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
-      <span className="tag-price">{f.money(amount)}</span>
-      <span className="tag-unit">{unit}</span>
-      {promo?.regularAmount && <span className="tag-unit"><span className="sr">au lieu de </span><s>{f.money(promo.regularAmount)}</s></span>}
-    </div>
-  );
+  return <span className="price"><b>{f.money(price.amount)}</b>{price.promo?.regularAmount && <span><span className="sr">au lieu de </span><s>{f.money(price.promo.regularAmount)}</s></span>}</span>;
 }
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

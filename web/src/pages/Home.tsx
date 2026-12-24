@@ -1,49 +1,46 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { ChevronRight, MapPinned, ScanBarcode } from "lucide-react";
+import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp } from "../context";
+import { SearchBox } from "../SearchBox";
 import { CategoryIcon, Empty, ErrorText, Loading, ProductRow } from "../ui";
 
 export function HomePage() {
   const { user, config, place, settings } = useApp();
-  const navigate = useNavigate();
-  const [q, setQ] = useState("");
   const offers = useQuery({
     queryKey: ["products", "offers", place],
     queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, promoOnly: true, sort: "discount", limit: 6 } }),
   });
   const lists = useQuery({ queryKey: ["lists"], queryFn: () => api<{ lists: ListSummary[] }>("/lists"), enabled: !!user });
-  const submit = (e: FormEvent) => { e.preventDefault(); navigate(`/recherche?q=${encodeURIComponent(q.trim())}`); };
 
   return (
     <>
       <section className="hero">
         <h1>Trouvez le meilleur prix</h1>
-        <form className="search" role="search" onSubmit={submit}>
-          <Search size={22} aria-hidden />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Riz, café, code-barres…" aria-label="Produit, marque ou code-barres" enterKeyHint="search" />
-          <button className="btn primary">Rechercher</button>
-        </form>
+        <SearchBox className="mobile" />
+      </section>
+      <section>
+        <div className="section-head"><h2>Rayons</h2><Link to="/recherche">Tout voir</Link></div>
+        <div className="rail aisles">{config.categories.map((c) => <Link key={c.slug} className="aisle" to={`/recherche?category=${c.slug}`}><span><CategoryIcon slug={c.slug} size={36} /></span>{c.name}</Link>)}</div>
       </section>
       {!!lists.data?.lists.length && (
-        <section><h2>Mes listes</h2>
-          <div className="chips">{lists.data.lists.slice(0, 4).map((l) => (
-            <Link key={l.id} className="chip" to={`/listes/${l.id}`}>{l.name}<span className="muted">{l.itemCount - l.checkedCount} à acheter</span></Link>))}
+        <section><div className="section-head"><h2>Mes listes</h2><Link to="/listes">Tout voir</Link></div>
+          <div className="rail">{lists.data.lists.slice(0, 4).map((l) => (
+            <Link key={l.id} className="pill" to={`/listes/${l.id}`}>{l.name}<span className="muted">{l.itemCount - l.checkedCount} à acheter</span></Link>))}
           </div>
         </section>
       )}
       <section>
-        <h2>Meilleures offres à {settings.area}</h2>
+        <div className="section-head"><h2>Promotions à {settings.area}</h2><Link to="/recherche?promoOnly=true&sort=discount">Tout voir</Link></div>
         {offers.isPending ? <Loading /> : offers.error ? <ErrorText error={offers.error} />
           : offers.data.products.length ? <div className="rows">{offers.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>
           : <Empty title="Aucune promotion en cours"><p>Les promotions signalées en magasin apparaîtront ici.</p><Link className="btn" to="/recherche">Parcourir les produits</Link></Empty>}
       </section>
-      <section>
-        <h2>Rayons</h2>
-        <div className="aisles">{config.categories.map((c) => <Link key={c.slug} to={`/recherche?category=${c.slug}`}><CategoryIcon slug={c.slug} />{c.name}</Link>)}</div>
-      </section>
+      <nav className="menu" aria-label="Raccourcis">
+        <Link to="/magasins"><MapPinned size={24} aria-hidden />Voir les magasins sur la carte<ChevronRight className="chevron" size={20} aria-hidden /></Link>
+        <Link to="/produit/nouveau"><ScanBarcode size={24} aria-hidden />Ajouter un produit<ChevronRight className="chevron" size={20} aria-hidden /></Link>
+      </nav>
     </>
   );
 }

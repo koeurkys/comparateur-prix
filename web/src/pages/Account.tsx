@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Car, ChevronRight, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type User } from "../api";
@@ -41,19 +42,23 @@ export function AccountPage() {
   const remove = useAction(() => api("/me/delete", { body: { password } }), [], () => { setClosing(false); signedOut(); });
   return (
     <div className="narrow">
-      <h1>{user ? `Bonjour ${user.displayName}` : "Votre compte"}</h1>
-      {!user ? <><p>Un compte permet de créer des listes, de les partager et de signaler des prix. La recherche reste libre.</p><AuthForm /></> : <>
-        <p className="muted">{user.email}</p>
-        <div className="actions">{user.role === "admin" && <Link className="btn primary" to="/releves">Prix à vérifier</Link>}<button className="btn" onClick={() => logout.mutate(undefined)}>Se déconnecter</button></div><ErrorText error={logout.error} /></>}
-      <section><h2>Trajets</h2>
-        <p className="muted">Votre position sert à calculer les distances. Elle est arrondie et n'est pas enregistrée.</p>
-        {position ? <button className="btn" onClick={forgetPosition}>Ne plus utiliser ma position</button> : <button className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Utiliser ma position</button>}
-        <ErrorText error={geoError} />
-        <form className="form" onSubmit={(e) => e.preventDefault()}><label>Coût d'un kilomètre ({f.currencyLabel})<input inputMode="decimal" value={cost} placeholder="0" onChange={(e) => { setCost(e.target.value); const v = f.parseMoney(e.target.value); updateSettings({ costPerKm: v && v > 0 ? Math.min(v, 100_000) : 0 }); }} /></label></form>
-      </section>
-      {user && <section><h2>Supprimer mon compte</h2><p className="muted">Vos listes seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><button className="btn danger" onClick={() => setClosing(true)}>Supprimer mon compte</button></section>}
+      <h1>{user ? `Bonjour ${user.displayName}` : "Bienvenue"}</h1>
+      {user ? <p className="muted">{user.email}</p> : <><p className="muted">Un compte sert à créer des listes, à les partager et à signaler des prix. La recherche reste libre.</p><AuthForm /></>}
+      <div className="menu">
+        {user?.role === "admin" && <Link to="/releves"><ShieldCheck size={24} aria-hidden />Prix à vérifier<ChevronRight className="chevron" size={20} aria-hidden /></Link>}
+        <details><summary><Car size={24} aria-hidden />Position et trajets<ChevronRight className="chevron" size={20} aria-hidden /></summary>
+          <form className="form" onSubmit={(e) => e.preventDefault()}>
+            <p className="muted">Votre position sert à calculer les distances. Elle est arrondie et n'est pas enregistrée.</p>
+            {position ? <button type="button" className="btn" onClick={forgetPosition}>Ne plus utiliser ma position</button> : <button type="button" className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Utiliser ma position</button>}
+            <ErrorText error={geoError} />
+            <label>Coût d'un kilomètre ({f.currencyLabel})<input inputMode="decimal" value={cost} placeholder="0" onChange={(e) => { setCost(e.target.value); const v = f.parseMoney(e.target.value); updateSettings({ costPerKm: v && v > 0 ? Math.min(v, 100_000) : 0 }); }} /></label>
+          </form></details>
+        {user && <><button onClick={() => logout.mutate(undefined)}><LogOut size={24} aria-hidden />Se déconnecter</button>
+          <button onClick={() => setClosing(true)}><Trash2 size={24} aria-hidden />Supprimer mon compte</button></>}
+      </div>
+      <ErrorText error={logout.error} />
       {closing && <Dialog title="Supprimer votre compte ?" onClose={() => setClosing(false)}><form className="form" onSubmit={(e) => { e.preventDefault(); remove.mutate(undefined); }}>
-        <p>Cette action est définitive.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
+        <p>Cette action est définitive. Vos listes seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
     </div>
   );
 }
