@@ -153,6 +153,28 @@ async function publish(tx: PoolClient, observationId: number) {
   );
 }
 
+/**
+ * Une source revoit son propre prix, inchangé : on repousse seulement sa date de vérification.
+ * Au bout de 7 jours, renvoie false pour qu'un nouveau relevé marque l'historique.
+ */
+export async function confirmPrice(db: Db, s: PriceSubmission): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE current_prices cp SET last_verified_at = $6
+     FROM sources src, price_observations o
+     WHERE cp.product_id = $1 AND cp.store_id = $2 AND src.id = cp.source_id AND src.code = $3 AND src.authorized
+       AND o.id = cp.observation_id AND o.observed_at > $6::timestamptz - interval '7 days'
+       AND cp.amount = $4 AND cp.regular_amount IS NOT DISTINCT FROM $5 AND cp.is_promo = $7 AND cp.last_verified_at <= $6`,
+    [s.productId, s.storeId, s.source, s.amount, s.regularAmount ?? null, s.observedAt, s.isPromo ?? false],
+  );
+  return !!rowCount;
+}
+
+/** L'article n'est plus en vente : la source retire son prix courant, l'historique reste. */
+export async function withdrawPrice(db: Db, productId: number, storeId: number, sourceId: number): Promise<number> {
+  const { rowCount } = await db.query("DELETE FROM current_prices WHERE product_id = $1 AND store_id = $2 AND source_id = $3", [productId, storeId, sourceId]);
+  return rowCount ?? 0;
+}
+
 export async function reviewPrice(db: Db, observationId: number, accept: boolean, reviewer: string) {
   return transaction(db, async (tx) => {
     const { rowCount } = await tx.query(

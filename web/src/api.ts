@@ -2,7 +2,7 @@ export type Status = "verified" | "recent" | "unverified" | "promo_expired";
 export interface Price {
   storeId: number; storeName: string; amount: number; unitPrice: number; status: Status; current: boolean;
   promo: { regularAmount: number | null; endsOn: string | null; percent: number | null } | null;
-  confidence: number; source: string; collectedAt: string; lastVerifiedAt: string; distanceKm: number | null;
+  confidence: number; source: string; url: string | null; collectedAt: string; lastVerifiedAt: string; distanceKm: number | null;
 }
 export type Unit = "g" | "ml" | "piece";
 export interface Product {
