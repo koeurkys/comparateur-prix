@@ -51,15 +51,15 @@ export function PriceHistory({ productId, initialStore }: { productId: number; i
   const amounts = focus?.points.map((p) => p.amount) ?? [];
 
   return (
-    <section>
+    <section className="history">
       <div className="section-head"><h2>Évolution du prix</h2>
         <div className="segmented" role="group" aria-label="Période">{RANGES.map((r) => <button key={r.days} aria-pressed={days === r.days} onClick={() => { setDays(r.days); setHover(null); }}>{r.label}</button>)}</div>
       </div>
       <ErrorText error={history.error} />
       {history.isPending ? <div className="skeleton chart-skeleton" /> : !view || !focus ? <p className="muted">Aucun relevé sur cette période.</p> : (
         <>
-          <label className="inline">Magasin mis en avant
-            <select value={selected!} onChange={(e) => setChosen(Number(e.target.value))}>{[...view.stores].map(([id, s]) => <option key={id} value={id}>{s.name}</option>)}</select></label>
+          <label className="rail"><span className="sr">Magasin mis en avant</span>
+            <select className="pill" value={selected!} onChange={(e) => setChosen(Number(e.target.value))}>{[...view.stores].map(([id, s]) => <option key={id} value={id}>{s.name}</option>)}</select></label>
           <div className="chart">
             <svg ref={svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Prix relevés chez ${focus.name}, de ${f.money(Math.min(...amounts))} à ${f.money(Math.max(...amounts))}`}
               onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
@@ -77,10 +77,10 @@ export function PriceHistory({ productId, initialStore }: { productId: number; i
           </div>
           <div className="legend"><span><i className="key focus" />{focus.name}</span>{view.stores.size > 1 && <span><i className="key other" />Autres magasins</span>}<span><i className="key promo" />Promotion</span></div>
           <dl className="stats">
-            <div><dt>Plus bas</dt><dd>{f.money(Math.min(...amounts))}</dd></div><div><dt>Moyenne des relevés</dt><dd>{f.money(Math.round(amounts.reduce((a, b) => a + b, 0) / amounts.length))}</dd></div>
-            <div><dt>Plus haut</dt><dd>{f.money(Math.max(...amounts))}</dd></div><div><dt>Relevés</dt><dd>{amounts.length}</dd></div>
+            <div><dt>Plus bas</dt><dd>{f.money(Math.min(...amounts))}</dd></div><div><dt>Moyenne</dt><dd>{f.money(Math.round(amounts.reduce((a, b) => a + b, 0) / amounts.length))}</dd></div>
+            <div><dt>Plus haut</dt><dd>{f.money(Math.max(...amounts))}</dd></div>
           </dl>
-          <details><summary>Voir les relevés de {focus.name}</summary>
+          <details className="more"><summary>Voir les relevés de {focus.name}</summary>
             <table><thead><tr><th>Date</th><th className="num">Prix</th><th>Promotion</th></tr></thead>
               <tbody>{[...focus.points].reverse().map((p) => <tr key={p.t}><td>{f.date(p.observedAt)}</td><td className="num">{f.money(p.amount)}</td><td>{p.isPromo ? "Oui" : "Non"}</td></tr>)}</tbody></table>
           </details>

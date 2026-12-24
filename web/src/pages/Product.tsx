@@ -3,8 +3,8 @@ import { ListPlus, Tag } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type ListSummary, type Product, type Store, type Unit } from "../api";
-import { ago, formatKm, formatPack, unitLabel, useApp, useFormat } from "../context";
-import { Dialog, Empty, ErrorText, Loading, PriceTag, ProductImage, ProductRow, StatusBadge, useAction } from "../ui";
+import { formatKm, formatPack, unitLabel, useApp, useFormat } from "../context";
+import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, ProductRow, useAction } from "../ui";
 import { LoginRequired } from "./Account";
 import { PriceHistory } from "./History";
 
@@ -26,16 +26,17 @@ export function ProductPage() {
   return (
     <>
       <div className="product-head">
-        <ProductImage product={product} large />
+        <ProductImage product={product} promo={best?.promo} />
         <div className="product-title">
-          <h1>{product.name}</h1>
-          <p className="muted">{[product.brand, formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}{product.gtin && <><br />Code-barres {product.gtin}</>}</p>
+          <div><h1>{product.name}</h1>
+            <p className="muted">{[product.brand, formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>
+          {best && <div className="best"><Price price={best} /><p>chez <b>{best.storeName}</b>, le moins cher</p>
+            {best.unitPrice !== best.amount && <p className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</p>}<Freshness price={best} /></div>}
           <div className="actions">
-            <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={18} aria-hidden />Ajouter à une liste</button>
-            <button className="btn" onClick={() => setDialog("price")}><Tag size={18} aria-hidden />Signaler un prix</button>
+            <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={20} aria-hidden />Ajouter à une liste</button>
+            <button className="btn" onClick={() => setDialog("price")}><Tag size={20} aria-hidden />Signaler un prix</button>
           </div>
         </div>
-        {best && <div className="best"><PriceTag large amount={best.amount} unit={`${f.money(best.unitPrice)} ${unitLabel(product.unit)}`} promo={best.promo} /><p>Le moins cher : <b>{best.storeName}</b></p></div>}
       </div>
       <p className="notice" role="status" hidden={!notice}>{notice}</p>
       <section>
@@ -45,14 +46,18 @@ export function ProductPage() {
           {best && highest && highest.amount > best.amount && <p>Jusqu'à <b>{f.money(highest.amount - best.amount)}</b> d'écart entre les magasins pour ce produit.</p>}
           <ul className="offers">{product.prices.map((p) => (
             <li key={p.storeId} className={p.current ? "" : "old"}>
-              <div><strong>{p.storeName}</strong>{p.distanceKm !== null && <span className="muted"> à {formatKm(p.distanceKm)}</span>}
-                <span className="row-meta"><StatusBadge status={p.status} /></span>
-                <span className="muted" title={`Source : ${p.source}. Confiance : ${p.confidence} sur 100.`}>Vu {ago(p.lastVerifiedAt)}, le {f.dateTime(p.lastVerifiedAt)}. {p.source}.</span>
+              <div><strong>{p.storeName}</strong>
+                {p.distanceKm !== null && <span className="muted">À {formatKm(p.distanceKm)}</span>}
+                <Freshness price={p} />
                 {p.promo && <span className="promo-line">Promotion{p.promo.percent ? ` de ${p.promo.percent} %` : ""}{p.promo.endsOn && `, jusqu'au ${f.day(p.promo.endsOn)}`}</span>}
               </div>
-              <div className="offer-price"><b>{f.money(p.amount)}</b><span className="muted">{f.money(p.unitPrice)} {unitLabel(product.unit)}</span>
-                {best && p.current && p.amount > best.amount && <span className="more">+{f.money(p.amount - best.amount)}</span>}</div>
-            </li>))}</ul></>}
+              <div className="offer-price"><b>{f.money(p.amount)}</b>
+                {best && p.current && p.amount > best.amount && <span className="muted">+{f.money(p.amount - best.amount)}</span>}</div>
+            </li>))}</ul>
+          <details className="more"><summary>D'où viennent ces prix ?</summary>
+            <div className="scroll"><table><thead><tr><th>Magasin</th><th>Source</th><th>Vu le</th><th className="num">Confiance</th></tr></thead>
+              <tbody>{product.prices.map((p) => <tr key={p.storeId}><td>{p.storeName}</td><td>{p.source}</td><td>{f.dateTime(p.lastVerifiedAt)}</td><td className="num">{p.confidence} / 100</td></tr>)}</tbody></table></div>
+            {product.gtin && <p className="muted">Code-barres du produit : {product.gtin}</p>}</details></>}
       </section>
       {!!product.prices.length && <PriceHistory key={product.id} productId={product.id} initialStore={best?.storeId} />}
       {!!similar.length && <section><h2>Produits similaires moins chers</h2><p className="muted">Comparés au prix {unitLabel(product.unit).replace(/^le |^la /, "au ").replace("au pièce", "à la pièce")}. Vérifiez qu'ils vous conviennent.</p><div className="rows">{similar.map((p) => <ProductRow key={p.id} product={p} />)}</div></section>}

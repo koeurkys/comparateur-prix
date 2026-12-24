@@ -62,10 +62,11 @@ export function ListPage() {
                   onChange={(e) => update.mutate({ item, patch: { checked: e.target.checked } })} aria-label={`${item.name} acheté`} /></label>
                 <div className="item-name">{item.productId ? <Link to={`/produit/${item.productId}`}>{item.name}</Link> : item.name}
                   {item.productId && <span className="muted">{[item.brand, formatPack(item.packQuantity!, item.unit!)].filter(Boolean).join(", ")}</span>}</div>
-                <div className="stepper"><button className="icon-btn" disabled={item.quantity <= 1 || update.isPending} onClick={() => update.mutate({ item, patch: { quantity: item.quantity - 1 } })} aria-label={`Moins de ${item.name}`}><Minus size={18} /></button>
+                <div className="stepper">{item.quantity > 1
+                  ? <button className="icon-btn" disabled={update.isPending} onClick={() => update.mutate({ item, patch: { quantity: item.quantity - 1 } })} aria-label={`Moins de ${item.name}`}><Minus size={18} /></button>
+                  : <button className="icon-btn" disabled={remove.isPending} onClick={() => remove.mutate(item)} aria-label={`Retirer ${item.name}`}><Trash2 size={18} /></button>}
                   <span aria-label={`Quantité ${item.quantity}`}>{item.quantity}</span>
                   <button className="icon-btn" disabled={item.quantity >= 999 || update.isPending} onClick={() => update.mutate({ item, patch: { quantity: item.quantity + 1 } })} aria-label={`Plus de ${item.name}`}><Plus size={18} /></button></div>
-                <button className="icon-btn" onClick={() => remove.mutate(item)} aria-label={`Retirer ${item.name}`}><Trash2 size={18} /></button>
               </li>))}</ul>}
         </section>
         <BasketPanel list={list} />
@@ -89,11 +90,11 @@ function ItemAdder({ listId }: { listId: string }) {
   const submit = (e: FormEvent) => { e.preventDefault(); if (q) add.mutate({ label: q }); };
   return (
     <div className="adder">
-      <form className="add-bar" onSubmit={submit}><input value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Ajouter un article" aria-label="Ajouter un article" /><button className="btn" disabled={!q || add.isPending}>Ajouter tel quel</button></form>
+      <form className="add-bar" onSubmit={submit}><input value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Ajouter un article" aria-label="Ajouter un article" /><button className="btn" disabled={!q || add.isPending}>Ajouter</button></form>
       <ErrorText error={add.error} />
       {q.length >= 2 && results.data && <ul className="suggestions">{results.data.products.map((p) => { const best = p.prices.find((x) => x.current);
         return <li key={p.id}><button disabled={add.isPending} onClick={() => add.mutate({ productId: p.id })}><span>{p.name} <span className="muted">{[p.brand, formatPack(p.quantity, p.unit)].filter(Boolean).join(", ")}</span></span><b>{best ? `dès ${f.money(best.amount)}` : ""}</b></button></li>; })}
-        {!results.data.products.length && <li className="muted">Aucun produit connu. « Ajouter tel quel » le note sans prix.</li>}</ul>}
+        {!results.data.products.length && <li className="muted">Aucun produit connu. « Ajouter » le note sans prix.</li>}</ul>}
     </div>
   );
 }

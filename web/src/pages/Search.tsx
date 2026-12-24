@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Search, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Product, type Store } from "../api";
 import { useApp, useFormat } from "../context";
-import { Empty, ErrorText, Loading, ProductRow } from "../ui";
+import { SearchBox } from "../SearchBox";
+import { Dialog, Empty, ErrorText, Loading, ProductRow } from "../ui";
 
 const PAGE = 20;
 
@@ -21,15 +22,7 @@ export function SearchPage() {
     return next;
   }, { replace: true });
 
-  const [text, setText] = useState(get("q"));
   const q = get("q");
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const timer = setTimeout(() => set({ q: text.trim() }), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
-
   const page = Math.max(1, Number(get("page")) || 1);
   const maxPrice = f.parseMoney(get("maxPrice"));
   const query = {
@@ -41,51 +34,51 @@ export function SearchPage() {
     queryFn: () => api<{ total: number; products: Product[] }>("/products", { query }),
   });
   const stores = useQuery({ queryKey: ["stores", { area: place.area }], queryFn: () => api<{ stores: Store[] }>("/stores", { query: { area: place.area } }) });
+  const [more, setMore] = useState(false);
   const [geoError, setGeoError] = useState<Error | null>(null);
   const active = ["category", "brand", "storeId", "maxPrice", "distance", "promoOnly"].filter((k) => get(k)).length;
+  const hidden = ["brand", "maxPrice", "distance"].filter((k) => get(k)).length;
+  const pill = (k: string) => `pill${get(k) ? " on" : ""}`;
 
   return (
     <>
       <h1 className="sr">Recherche de produits</h1>
-      <div className="search" role="search">
-        <Search size={22} aria-hidden />
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Produit, marque ou code-barres" aria-label="Produit, marque ou code-barres" />
+      <SearchBox className="mobile" />
+      <div className="rail filter-bar" role="group" aria-label="Filtres">
+        <button className={`pill${hidden ? " on" : ""}`} onClick={() => setMore(true)}><SlidersHorizontal size={18} aria-hidden />Filtres{hidden > 0 && ` (${hidden})`}</button>
+        <select className={pill("sort")} aria-label="Trier" value={get("sort")} onChange={(e) => set({ sort: e.target.value })}>
+          <option value="">Par pertinence</option><option value="price">Par prix</option><option value="unit_price">Par prix au kilo ou au litre</option><option value="discount">Par promotion</option></select>
+        <button className="pill" aria-pressed={get("promoOnly") === "true"} onClick={() => set({ promoOnly: get("promoOnly") ? "" : "true" })}>Promotions</button>
+        <select className={pill("category")} aria-label="Rayon" value={get("category")} onChange={(e) => set({ category: e.target.value })}><option value="">Tous les rayons</option>{config.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+        <select className={pill("storeId")} aria-label="Magasin" value={get("storeId")} onChange={(e) => set({ storeId: e.target.value })}><option value="">Tous les magasins</option>{stores.data?.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       </div>
-      <div className="search-layout">
-        <details className="filters" open={window.innerWidth >= 900 || undefined}>
-          <summary><SlidersHorizontal size={18} aria-hidden />Filtres{active > 0 && ` (${active})`}</summary>
-          <div className="filter-fields">
-            <label>Rayon<select value={get("category")} onChange={(e) => set({ category: e.target.value })}><option value="">Tous</option>{config.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>
-            <label>Marque<select value={get("brand")} onChange={(e) => set({ brand: e.target.value })}><option value="">Toutes</option>{config.brands.map((b) => <option key={b}>{b}</option>)}</select></label>
-            <label>Magasin<select value={get("storeId")} onChange={(e) => set({ storeId: e.target.value })}><option value="">Tous</option>{stores.data?.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label>Prix maximum ({f.currencyLabel})<input inputMode="decimal" value={get("maxPrice")} onChange={(e) => set({ maxPrice: e.target.value })} /></label>
-            {position
-              ? <label>Distance<select value={get("distance")} onChange={(e) => set({ distance: e.target.value })}><option value="">Toutes</option>{[2, 5, 10, 25].map((d) => <option key={d} value={d}>Moins de {d} km</option>)}</select></label>
-              : <button className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Filtrer par distance</button>}
-            <ErrorText error={geoError} />
-            <label className="check"><input type="checkbox" checked={get("promoOnly") === "true"} onChange={(e) => set({ promoOnly: e.target.checked ? "true" : "" })} />Promotion au meilleur prix</label>
-            {active > 0 && <button className="btn" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Effacer les filtres</button>}
-          </div>
-        </details>
-        <section aria-live="polite">
-          <div className="result-head">
-            <span>{results.data && `${results.data.total} produit${results.data.total > 1 ? "s" : ""}`}</span>
-            <label className="inline">Trier par<select value={get("sort")} onChange={(e) => set({ sort: e.target.value })}>
-              <option value="">Pertinence</option><option value="price">Prix</option><option value="unit_price">Prix au kg, L ou pièce</option><option value="discount">Promotion</option></select></label>
-          </div>
-          {results.isPending ? <Loading /> : results.error ? <ErrorText error={results.error} />
-            : results.data.products.length ? <div className="rows" data-stale={results.isPlaceholderData || undefined}>{results.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>
-            : <Empty title="Aucun produit trouvé"><p>{active ? "Essayez avec moins de filtres." : "Vérifiez l'orthographe, ou ajoutez ce produit pour que chacun puisse comparer son prix."}</p>
-                <Link className="btn primary" to={`/produit/nouveau?nom=${encodeURIComponent(q)}`}>Ajouter un produit</Link></Empty>}
-          {results.data && results.data.total > PAGE && (
-            <nav className="pager" aria-label="Pages de résultats">
-              <button className="btn" disabled={page === 1} onClick={() => set({ page: String(page - 1) })}>Précédent</button>
-              <span>Page {page} sur {Math.ceil(results.data.total / PAGE)}</span>
-              <button className="btn" disabled={page * PAGE >= results.data.total} onClick={() => set({ page: String(page + 1) })}>Suivant</button>
-            </nav>
-          )}
-        </section>
-      </div>
+      {more && <Dialog title="Filtres" onClose={() => setMore(false)}>
+        <div className="form">
+          <label>Marque<select value={get("brand")} onChange={(e) => set({ brand: e.target.value })}><option value="">Toutes</option>{config.brands.map((b) => <option key={b}>{b}</option>)}</select></label>
+          <label>Prix maximum ({f.currencyLabel})<input inputMode="decimal" value={get("maxPrice")} onChange={(e) => set({ maxPrice: e.target.value })} /></label>
+          {position
+            ? <label>Distance<select value={get("distance")} onChange={(e) => set({ distance: e.target.value })}><option value="">Toutes</option>{[2, 5, 10, 25].map((d) => <option key={d} value={d}>Moins de {d} km</option>)}</select></label>
+            : <button className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Filtrer par distance</button>}
+          <ErrorText error={geoError} />
+          <button className="btn primary" onClick={() => setMore(false)}>{results.data ? `Voir ${results.data.total} produit${results.data.total > 1 ? "s" : ""}` : "Voir les produits"}</button>
+        </div></Dialog>}
+      <section aria-live="polite">
+        <div className="result-head">
+          <b>{results.data && `${results.data.total} produit${results.data.total > 1 ? "s" : ""}`}</b>
+          {active > 0 && <button className="btn small" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Effacer les filtres</button>}
+        </div>
+        {results.isPending ? <Loading /> : results.error ? <ErrorText error={results.error} />
+          : results.data.products.length ? <div className="rows" data-stale={results.isPlaceholderData || undefined}>{results.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>
+          : <Empty title="Aucun produit trouvé"><p>{active ? "Essayez avec moins de filtres." : "Vérifiez l'orthographe, ou ajoutez ce produit pour que chacun puisse comparer son prix."}</p>
+              <Link className="btn primary" to={`/produit/nouveau?nom=${encodeURIComponent(q)}`}>Ajouter un produit</Link></Empty>}
+        {results.data && results.data.total > PAGE && (
+          <nav className="pager" aria-label="Pages de résultats">
+            <button className="btn" disabled={page === 1} onClick={() => set({ page: String(page - 1) })}>Précédent</button>
+            <span>Page {page} sur {Math.ceil(results.data.total / PAGE)}</span>
+            <button className="btn" disabled={page * PAGE >= results.data.total} onClick={() => set({ page: String(page + 1) })}>Suivant</button>
+          </nav>
+        )}
+      </section>
     </>
   );
 }
