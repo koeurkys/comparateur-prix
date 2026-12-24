@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Apple, Baby, Beef, Car, Check, CircleHelp, Clock, Croissant, CupSoda, Hammer, Milk, Package, PawPrint, Shirt, Smartphone, ShieldCheck, ShowerHead, Snowflake, SprayCan, TicketX, Wheat, Cookie, X } from "lucide-react";
+import { Check, CircleHelp, Clock, ShieldCheck, TicketX, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Link } from "react-router";
 import { type Product, type Status } from "./api";
-import { ago, formatKm, formatPack, unitLabel, useFormat } from "./context";
+import { ago, useFormat } from "./context";
+import { categoryTone, Picture, productPicture } from "./pictures";
 
 export const STATUS: Record<Status, { label: string; short: string; hint: string; icon: typeof Check }> = {
   verified: { label: "Prix vérifié", short: "Vérifié", hint: "Vu depuis 7 jours au plus, par une source fiable ou par plusieurs personnes.", icon: ShieldCheck },
@@ -17,42 +17,12 @@ export function Freshness({ price }: { price: Product["prices"][0] }) {
   return <span className={`status ${price.status}`} title={hint}><Icon size={14} aria-hidden /><span>{short} {ago(price.lastVerifiedAt)}</span></span>;
 }
 
-const ICONS: Record<string, typeof Check> = {
-  "fruits-legumes": Apple, "viandes-poissons": Beef, cremerie: Milk, "epicerie-salee": Wheat, "epicerie-sucree": Cookie,
-  animaux: PawPrint, maison: Hammer, "high-tech": Smartphone, mode: Shirt, auto: Car,
-  pain: Croissant, boissons: CupSoda, surgeles: Snowflake, bebe: Baby, hygiene: ShowerHead, entretien: SprayCan,
-};
-export function CategoryIcon({ slug, size = 20 }: { slug: string | null; size?: number }) {
-  const Icon = ICONS[slug ?? ""] ?? Package;
-  return <Icon size={size} aria-hidden />;
-}
 export function ProductImage({ product, promo }: { product: Product; promo?: Product["prices"][0]["promo"] }) {
   return (
-    <div className="product-image">
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <CategoryIcon slug={product.category} size={44} />}
+    <div className={`product-image ${product.imageUrl ? "" : categoryTone(product.category)}`}>
+      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <Picture name={productPicture(product.name, product.category)} size={112} />}
       {promo && <span className="promo-badge">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
     </div>
-  );
-}
-
-/** Une carte de résultat : le meilleur prix actuel, où le trouver et de quand il date. */
-export function ProductRow({ product }: { product: Product }) {
-  const f = useFormat();
-  const best = product.prices.find((p) => p.current);
-  const last = product.prices[0];
-  return (
-    <Link to={`/produit/${product.id}`} className="product-row">
-      <ProductImage product={product} promo={best?.promo} />
-      <strong>{product.name}</strong>
-      <span className="muted">{[product.brand, formatPack(product.quantity, product.unit)].filter(Boolean).join(", ")}</span>
-      {best ? <>
-        <Price price={best} />
-        {best.unitPrice !== best.amount && <span className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</span>}
-        <span className="muted">{best.storeName}{best.distanceKm !== null && ` à ${formatKm(best.distanceKm)}`}</span>
-        <Freshness price={best} />
-      </> : last ? <><span className="price old">Dernier prix : {f.money(last.amount)}</span><Freshness price={last} /></>
-        : <span className="muted">Pas encore de prix ici</span>}
-    </Link>
   );
 }
 

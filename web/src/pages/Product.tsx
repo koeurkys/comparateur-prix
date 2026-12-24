@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ListPlus, Tag } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type ListSummary, type Product, type Store, type Unit } from "../api";
+import { api, type Product, type Store, type Unit } from "../api";
 import { formatKm, formatPack, unitLabel, useApp, useFormat } from "../context";
-import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, ProductRow, useAction } from "../ui";
+import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, useAction } from "../ui";
+import { AddToListDialog, ProductRow } from "../ProductCard";
 import { LoginRequired } from "./Account";
 import { PriceHistory } from "./History";
 
@@ -100,30 +101,6 @@ function PriceDialog({ product, onClose, onDone }: { product: Product; onClose: 
           <ErrorText error={invalid ?? stores.error ?? save.error} />
           <button className="btn primary" disabled={save.isPending}>Enregistrer le prix</button>
         </form>)}
-    </Dialog>
-  );
-}
-
-function AddToListDialog({ product, onClose, onDone }: { product: Product; onClose: () => void; onDone: (message: string) => void }) {
-  const { user } = useApp();
-  const lists = useQuery({ queryKey: ["lists"], queryFn: () => api<{ lists: ListSummary[] }>("/lists"), enabled: !!user });
-  const [name, setName] = useState("Mes courses");
-  const [quantity, setQuantity] = useState(1);
-  const add = useAction(async (list: { id?: string; name: string }) => {
-    const id = list.id ?? (await api<{ id: string }>("/lists", { body: { name: list.name } })).id;
-    await api(`/lists/${id}/items`, { body: { productId: product.id, quantity } });
-    return list.name;
-  }, ["lists", "list", "basket"], (listName) => { onDone(`Ajouté à « ${listName} ».`); onClose(); });
-  return (
-    <Dialog title="Ajouter à une liste" onClose={onClose}>
-      {!user ? <LoginRequired reason="pour créer vos listes" /> : lists.isPending ? <Loading /> : (
-        <div className="form">
-          <label>Quantité<input type="number" min={1} max={999} value={quantity} onChange={(e) => setQuantity(Math.min(999, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))} /></label>
-          {lists.data?.lists.map((l) => <button key={l.id} className="btn" disabled={add.isPending} onClick={() => add.mutate(l)}>{l.name}</button>)}
-          <form className="new-list" onSubmit={(e) => { e.preventDefault(); add.mutate({ name }); }}>
-            <label>Nouvelle liste<input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label><button className="btn primary" disabled={add.isPending}>Créer et ajouter</button></form>
-          <ErrorText error={lists.error ?? add.error} />
-        </div>)}
     </Dialog>
   );
 }

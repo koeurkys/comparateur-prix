@@ -1,3 +1,4 @@
+import { Picture, tradePicture, tradeTone } from "../pictures";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Baby, BookOpen, BrickWall, BriefcaseBusiness, Calculator, Camera, Car, Check, ChefHat, ChevronRight, Droplets, Dumbbell, Flower2, Gem, Globe, GraduationCap, Hammer, HeartHandshake,
@@ -133,7 +134,7 @@ function ProviderCard({ provider: p, trade, picked, onPick }: { provider: Provid
   return (
     <div className="provider-card">
       <Link to={`/pro/${p.id}`} className="product-row">
-        <div className="product-image">{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <TradeIcon icon={trade.icon} size={44} />}</div>
+        <div className={`product-image ${p.photoId ? "" : tradeTone(trade.id)}`}>{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <Picture name={tradePicture(trade.icon)} size={112} />}</div>
         <strong>{p.name}</strong>
         <ServicePrice price={p.price} outdated={p.tier === "outdated"} />
         <span className="muted">{p.matching} formule{p.matching > 1 ? "s" : ""}{p.address && `, ${p.address}`}</span>

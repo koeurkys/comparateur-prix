@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Product, type Store } from "../api";
 import { useApp, useFormat } from "../context";
+import { ProductRow } from "../ProductCard";
 import { SearchBox } from "../SearchBox";
 import { findTrades, TradeIcon, useTrades } from "./Services";
-import { Dialog, Empty, ErrorText, Loading, ProductRow } from "../ui";
+import { Dialog, Empty, ErrorText, Loading } from "../ui";
 
 const PAGE = 20;
 
