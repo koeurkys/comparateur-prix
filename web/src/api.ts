@@ -12,12 +12,17 @@ export interface Product {
 export interface User { id: string; email: string; displayName: string; role: "user" | "admin" }
 export interface Config {
   region: { name: string; currency: string; currencyDecimals: number; timezone: string; travelCostPerKm: number };
-  areas: { name: string; stores: number }[]; categories: { slug: string; name: string }[]; brands: string[]; demo: boolean;
+  areas: { name: string; stores: number }[]; categories: { slug: string; name: string; products: number }[]; brands: string[]; demo: boolean;
 }
 export interface Store {
-  id: number; name: string; chain: string | null; area: string; address: string; lat: number | null; lng: number | null;
+  id: number; name: string; chain: string | null; chainId: number | null; area: string; address: string; lat: number | null; lng: number | null;
   isDemo: boolean; priceCount: number; distanceKm: number | null;
 }
+export interface Seller {
+  key: string; name: string; chainId: number | null; storeId: number | null; stores: number;
+  prices: number; promos: number; compared: number; cheapest: number; percent: number | null;
+}
+export interface SellerComparison { sellers: Seller[]; categories: { slug: string; name: string; percent: number }[] }
 export interface HistoryPoint { storeId: number; storeName: string; amount: number; isPromo: boolean; observedAt: string }
 export interface ListSummary { id: string; name: string; role: "owner" | "editor"; itemCount: number; checkedCount: number; memberCount: number }
 export interface ListItem {

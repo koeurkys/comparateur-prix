@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { optimizeBasket } from "../src/basket.js";
 import { effectivePrice, median, unitPrice } from "../src/prices/freshness.js";
 import { assessAmount } from "../src/prices/ingest.js";
+import { scoreSellers } from "../src/sellers.js";
 
 const now = new Date("2026-12-24T09:00:00Z"); // 23 décembre, 23 h à Tahiti
 const TZ = "Pacific/Tahiti";
@@ -75,5 +76,29 @@ describe("panier", () => {
     const r = optimizeBasket([line(1, {}), line(2, { 1: 50 })], [store(1)], 0);
     expect(r.unpricedProductIds).toEqual([1]);
     expect(optimizeBasket([line(1, {})], [store(1)], 0)).toMatchObject({ bestStoreId: null, split: null });
+  });
+});
+
+describe("comparaison des enseignes", () => {
+  const row = (seller: string, productId: number, amount: number) => ({ seller, productId, amount, category: "pain" });
+  const products = [1, 2, 3, 4, 5];
+
+  it("compare produit par produit, sans pénaliser l'enseigne où l'on a relevé des produits chers", () => {
+    const scores = scoreSellers([
+      ...products.flatMap((p) => [row("A", p, 90 * p), row("B", p, 110 * p)]),
+      row("A", 99, 50_000), // introuvable ailleurs : ignoré
+    ]);
+    expect(scores.get("A")).toEqual({ compared: 5, cheapest: 5, percent: -10 });
+    expect(scores.get("B")).toEqual({ compared: 5, cheapest: 0, percent: 10 });
+  });
+
+  it("ne classe pas une enseigne dont on connaît trop peu de prix", () => {
+    const scores = scoreSellers([...products.flatMap((p) => [row("A", p, 100), row("B", p, 100)]), row("C", 1, 10)]);
+    expect(scores.get("C")).toMatchObject({ compared: 1, percent: null });
+  });
+
+  it("compte une seule fois une enseigne qui a plusieurs magasins", () => {
+    const scores = scoreSellers(products.flatMap((p) => [row("A", p, 100), row("A", p, 100), row("A", p, 100), row("B", p, 300)]));
+    expect(scores.get("A")!.percent).toBe(-50);
   });
 });

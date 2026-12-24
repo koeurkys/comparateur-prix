@@ -159,6 +159,18 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
 .notice, .saving { background: var(--good-bg); color: var(--good); }
 .error { background: #fbeae9; color: #98201f; }
 
+.ranking { counter-reset: rang; }
+.ranking li { counter-increment: rang; align-items: center; }
+.ranking li::before { content: counter(rang); flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--action); font-weight: 700; }
+.ranking li:first-child::before { background: var(--action); color: #fff; }
+.ranking li > div:first-child { flex: 1; }
+.links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.links a { font-size: .9375rem; font-weight: 600; text-decoration: none; padding: 6px 0; }
+.links a:hover { text-decoration: underline; }
+.below > b { color: var(--good); }
+.menu .value { margin-left: auto; text-align: right; }
+.menu .value + .chevron { margin-left: 0; }
+
 /* Historique */
 .chart { position: relative; }
 .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }

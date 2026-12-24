@@ -12,6 +12,7 @@ import { AccountPage } from "./pages/Account";
 import { HomePage } from "./pages/Home";
 import { JoinPage, ListPage, ListsPage } from "./pages/Lists";
 import { NewProductPage, ProductPage } from "./pages/Product";
+import { SellersPage } from "./pages/Sellers";
 import { ReviewsPage } from "./pages/Reviews";
 import { SearchPage } from "./pages/Search";
 import { SearchBox } from "./SearchBox";
@@ -64,6 +65,7 @@ function Shell() {
             <Route path="/listes/:id" element={<ListPage />} />
             <Route path="/rejoindre/:token" element={<JoinPage />} />
             <Route path="/magasins" element={<StoresPage />} />
+            <Route path="/enseignes" element={<SellersPage />} />
             <Route path="/compte" element={<AccountPage />} />
             <Route path="/releves" element={<ReviewsPage />} />
             <Route path="*" element={<Empty title="Cette page n'existe pas"><Link className="btn primary" to="/">Revenir à l'accueil</Link></Empty>} />

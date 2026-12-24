@@ -13,6 +13,7 @@ import * as catalog from "./catalog.js";
 import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
 import * as lists from "./lists.js";
+import { compareSellers } from "./sellers.js";
 import { reviewPrice, submitPrice } from "./prices/ingest.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
@@ -58,7 +59,11 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   // Pas de cookie entre origines : les applications mobiles utilisent un jeton.
   await app.register(cors, { origin: origins, methods: ["GET", "POST", "PATCH", "DELETE"] });
   await app.register(cookie);
-  if (options.rateLimit ?? true) await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+  if (options.rateLimit ?? true) await app.register(rateLimit, {
+    max: 300, timeWindow: "1 minute",
+    // Les fichiers de l'interface ne comptent pas : plusieurs personnes partagent souvent la même adresse.
+    allowList: (req) => !req.url.startsWith("/api/"),
+  });
   const strict = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
   const writes = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
 
@@ -129,7 +134,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
       db.query(`SELECT code, name, currency, currency_decimals AS "currencyDecimals", timezone,
                   travel_cost_per_km AS "travelCostPerKm" FROM regions ORDER BY id LIMIT 1`),
       db.query("SELECT area AS name, count(*) AS stores FROM stores GROUP BY area ORDER BY count(*) DESC, area"),
-      db.query("SELECT slug, name FROM categories ORDER BY position"),
+      db.query("SELECT slug, name, (SELECT count(*) FROM products p WHERE p.category_id = c.id) AS products FROM categories c ORDER BY position"),
       db.query("SELECT DISTINCT brand FROM products WHERE brand <> '' ORDER BY brand LIMIT 500"),
       db.query("SELECT EXISTS (SELECT 1 FROM stores WHERE is_demo) AS demo"),
     ]);
@@ -141,7 +146,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
 
   const searchQuery = place.extend({
     q: z.string().max(120).optional(), category: z.string().max(60).optional(), brand: z.string().max(80).optional(),
-    storeId: id.optional(), maxPrice: id.optional(), maxDistanceKm: z.coerce.number().positive().optional(), promoOnly: flag.optional(),
+    storeId: id.optional(), chainId: id.optional(), maxPrice: id.optional(), maxDistanceKm: z.coerce.number().positive().optional(), promoOnly: flag.optional(),
     sort: z.enum(["relevance", "price", "unit_price", "discount"]).optional(),
     limit: z.coerce.number().int().min(1).max(60).optional(), offset: z.coerce.number().int().min(0).max(1000).optional(),
   });
@@ -185,13 +190,17 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     const query = place.parse(req.query);
     const from = position(query);
     const { rows } = await db.query(
-      `SELECT s.id, s.name, c.name AS chain, s.area, s.address, s.lat, s.lng, s.is_demo AS "isDemo",
+      `SELECT s.id, s.name, c.name AS chain, s.chain_id AS "chainId", s.area, s.address, s.lat, s.lng, s.is_demo AS "isDemo",
          (SELECT count(*) FROM current_prices p WHERE p.store_id = s.id) AS "priceCount"
        FROM stores s LEFT JOIN chains c ON c.id = s.chain_id
        WHERE $1::text IS NULL OR s.area = $1 ORDER BY s.name`,
       [query.area ?? null],
     );
     return { stores: rows.map((s) => ({ ...s, distanceKm: from && s.lat !== null && s.lng !== null ? catalog.distanceKm(from, s) : null })) };
+  });
+  app.get("/api/sellers", async (req) => {
+    const { area, category } = z.object({ area: z.string().max(80).optional(), category: z.string().max(60).optional() }).parse(req.query);
+    return cache.wrap(`sellers:${JSON.stringify([area, category])}`, () => compareSellers(db, area, category));
   });
   app.post("/api/stores", async (req, reply) => {
     auth.requireAdmin(req);
