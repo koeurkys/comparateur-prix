@@ -46,6 +46,8 @@ La base de test se crée une fois : `docker compose exec db createdb -U prix pri
 2. Créez le Blueprint et collez cette adresse dans `DATABASE_URL`, directement dans Render. Elle contient un mot de passe : ne l'écrivez jamais dans le dépôt.
 3. Créez votre compte dans l'application, puis donnez-lui les droits de l'équipe dans l'éditeur SQL de la base : `UPDATE users SET role = 'admin' WHERE lower(email) = lower('adresse@exemple.pf');`
 
+L'annuaire des professionnels vient du [Répertoire des entreprises de l'ISPF](https://www.data.gouv.fr/datasets/repertoire-des-entreprises) (licence ODbL). Il se met à jour tout seul chaque semaine, sauf si `COMPANIES_IMPORT` vaut `false`.
+
 La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
 
 L'offre gratuite de Render met le service en veille : la première visite peut prendre environ une minute.

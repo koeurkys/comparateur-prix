@@ -36,13 +36,18 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
   }
 
   // --- Métiers ---
-  app.get("/api/trades", () => cache.wrap("trades", async () => {
-    const { rows } = await db.query(
-      `${SELECT_TRADE.replace("t.approved", `t.approved,
-         (SELECT count(DISTINCT o.provider_id) FROM offers o JOIN providers p ON p.id = o.provider_id WHERE o.trade_id = t.id AND NOT p.hidden) AS providers`)}
-       WHERE t.approved ORDER BY t.position, t.name`);
-    return { families: rows.filter((r) => !r.familyId).map((f) => ({ ...f, trades: rows.filter((t) => t.familyId === f.id) })) };
-  }));
+  app.get("/api/trades", (req) => {
+    const { area } = z.object({ area: z.string().max(80).optional() }).parse(req.query);
+    return cache.wrap(`trades:${area ?? ""}`, async () => {
+      const { rows } = await db.query(
+        `${SELECT_TRADE.replace("t.approved", `t.approved,
+           (SELECT count(DISTINCT o.provider_id) FROM offers o JOIN providers p ON p.id = o.provider_id WHERE o.trade_id = t.id AND NOT p.hidden AND ($1::text IS NULL OR p.area = $1)) AS priced,
+           (SELECT count(*) FROM providers p WHERE NOT p.hidden AND ($1::text IS NULL OR p.area = $1) AND p.id IN
+             (SELECT provider_id FROM offers WHERE trade_id = t.id UNION SELECT provider_id FROM provider_trades WHERE trade_id = t.id)) AS providers`)}
+         WHERE t.approved ORDER BY t.position, t.name`, [area ?? null]);
+      return { families: rows.filter((r) => !r.familyId).map((f) => ({ ...f, trades: rows.filter((t) => t.familyId === f.id) })) };
+    });
+  });
 
   const tradeQuery = z.object({
     area: z.string().max(80).optional(), q: z.string().max(120).optional(), basis: basis.optional(), maxPrice: id.optional(),
@@ -72,6 +77,18 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
     };
   });
 
+  /** Les entreprises connues par une source ouverte, dont on n'a pas encore les tarifs. */
+  app.get("/api/trades/:id/directory", async (req) => {
+    const f = z.object({ area: z.string().max(80).optional(), q: z.string().trim().max(80).default(""), offset: z.coerce.number().int().min(0).max(20_000).default(0) }).parse(req.query);
+    const { rows } = await db.query(
+      `SELECT p.id, p.name, p.address, count(*) OVER () AS total
+       FROM provider_trades l JOIN providers p ON p.id = l.provider_id JOIN trades t ON t.id = l.trade_id
+       WHERE t.slug = $1 AND NOT p.hidden AND ($2::text IS NULL OR p.area = $2) AND normalize_text(p.name || ' ' || p.address) LIKE '%' || normalize_text($3) || '%'
+         AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.provider_id = p.id AND o.trade_id = t.id)
+       ORDER BY p.name, p.id LIMIT 30 OFFSET $4`, [(req.params as { id: string }).id, f.area ?? null, f.q.replace(/[\\%_]/g, "\\$&"), f.offset]);
+    return { total: (rows[0]?.total as number | undefined) ?? 0, providers: rows.map(({ total: _, ...p }) => p) };
+  });
+
   app.get("/api/trades/:id/criteria", async (req) => {
     const trade = (await db.query<Trade>(`${SELECT_TRADE} WHERE t.id = $1`, [param(req)])).rows[0];
     if (!trade) throw notFound("Métier");
@@ -99,7 +116,8 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
   // --- Fiches ---
   app.get("/api/providers/:id", async (req) => {
     const row = (await db.query(
-      `SELECT id, owner_id, name, description, area, address, phone, hidden, is_demo AS "isDemo", (SELECT s.name FROM sources s WHERE s.id = source_id) AS source FROM providers WHERE id = $1`, [param(req)])).rows[0];
+      `SELECT id, owner_id, name, description, area, address, phone, hidden, is_demo AS "isDemo", 
+         (SELECT json_build_object('name', s.name, 'license', s.license, 'url', s.terms_url, 'date', s.imported_at) FROM sources s WHERE s.id = source_id) AS source FROM providers WHERE id = $1`, [param(req)])).rows[0];
     const canEdit = !!row && !!req.user && (row.owner_id === req.user.id || req.user.role === "admin");
     if (!row || (row.hidden && !canEdit)) throw notFound("Fiche");
     const { owner_id: _, ...provider } = row;
@@ -108,7 +126,8 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
       db.query<Offer>(`${SELECT_OFFER} WHERE provider_id = $1 ORDER BY amount NULLS LAST, id`, [row.id]),
       db.query("SELECT id FROM photos WHERE provider_id = $1 ORDER BY created_at", [row.id]),
     ]);
-    const trades = (await db.query<Trade>(`${SELECT_TRADE} WHERE t.id = ANY($1) ORDER BY t.name`, [offers.rows.map((o) => o.tradeId)])).rows;
+    const trades = (await db.query<Trade>(`${SELECT_TRADE} WHERE t.id = ANY($1) OR t.id IN (SELECT trade_id FROM provider_trades WHERE provider_id = $2) ORDER BY t.name`,
+      [offers.rows.map((o) => o.tradeId), row.id])).rows;
     return {
       provider: {
         ...provider, canEdit, photos: photos.rows.map((p) => p.id as string),

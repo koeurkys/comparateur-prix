@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { removeDemo, seedDemo, seedDemoServices } from "./cli/seed-demo.js";
 import { createPool, migrate } from "./db.js";
+import { refreshCompanies } from "./services/companies.js";
 
 const db = createPool();
 await migrate(db);
@@ -12,6 +13,13 @@ if (process.env.DEMO_DATA === "true" && !(await db.query("SELECT 1 FROM provider
 if (process.env.DEMO_DATA === "false" && demo) await removeDemo(db);
 const app = await buildApp(db, { logger: true });
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: "0.0.0.0" });
+
+// L'annuaire se met à jour après le démarrage, puis chaque jour si besoin. Un échec n'arrête pas l'application.
+const refresh = () => refreshCompanies(db).then((n) => n !== null && app.log.info(`Annuaire mis à jour : ${n} entreprises`), (err) => app.log.error(err, "Annuaire non mis à jour"));
+if (process.env.COMPANIES_IMPORT !== "false") {
+  void refresh();
+  setInterval(refresh, 86_400_000).unref();
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, async () => {

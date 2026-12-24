@@ -1,3 +1,4 @@
+import { saveCompanies } from "../src/services/companies.js";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
@@ -298,5 +299,21 @@ describe("prestations", () => {
     const photo = (await send(jpeg, pro)).json().id;
     const res = await app.inject(`/api/photos/${photo}`);
     expect([res.statusCode, res.headers["content-type"], res.rawPayload.equals(jpeg)]).toEqual([200, "image/jpeg", true]);
+  });
+
+  it("liste les entreprises sans tarif, met l'annuaire à jour et respecte une fiche masquée", async () => {
+    const admin = await signUp(true);
+    const company = (ref: string, name: string) => ({ ref, name, area: "Hao", town: "Hao", activities: ["9602A"] });
+    const names = async () => (await call("GET", "/api/trades/coiffeur/directory?area=Hao")).body.providers.map((p: any) => p.name);
+    await saveCompanies(db, [company("1", "Salon A"), company("2", "Salon B"), company("3", "Salon C")]);
+    expect(await names()).toEqual(["Salon A", "Salon B", "Salon C"]);
+    const { id } = (await call("GET", "/api/trades/coiffeur/directory?area=Hao&q=salon a")).body.providers[0];
+    expect((await call("GET", `/api/providers/${id}`)).body.provider).toMatchObject({ offers: [], source: { license: "ODbL" }, trades: [{ slug: "coiffeur" }] });
+    await call("POST", `/api/admin/providers/${id}/visibility`, { hidden: true }, admin);
+    await saveCompanies(db, [company("1", "Salon A"), company("2", "Salon Bis")]);
+    expect(await names()).toEqual(["Salon Bis"]);
+    // Un fichier vide ou tronqué ne vide pas l'annuaire.
+    await expect(saveCompanies(db, [])).rejects.toThrow(/incomplet/);
+    expect(await names()).toEqual(["Salon Bis"]);
   });
 });
