@@ -32,7 +32,7 @@ export function ProductPage() {
         <div className="product-title">
           <div><h1>{product.name}</h1>
             <p className="muted">{[product.brand, formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>
-          {best && <div className="best"><Price price={best} /><p>chez <b>{best.storeName}</b>, le moins cher</p>
+          {best && <div className="best"><Price price={best} /><p>chez <b>{best.storeName}</b>{current.length > 1 && ", le moins cher"}</p>
             {best.unitPrice !== best.amount && <p className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</p>}<Freshness price={best} /></div>}
           <div className="actions">
             <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={20} aria-hidden />Ajouter à une liste</button>
@@ -51,6 +51,7 @@ export function ProductPage() {
               <div><strong>{p.storeName}</strong>
                 {p.distanceKm !== null && <span className="muted">À {formatKm(p.distanceKm)}</span>}
                 <Freshness price={p} />
+                {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer">Voir sur le site du magasin</a>}
                 {p.promo && <span className="promo-line">Promotion{p.promo.percent ? ` de ${p.promo.percent} %` : ""}{p.promo.endsOn && `, jusqu'au ${f.day(p.promo.endsOn)}`}</span>}
               </div>
               <div className="offer-price"><b>{f.money(p.amount)}</b>

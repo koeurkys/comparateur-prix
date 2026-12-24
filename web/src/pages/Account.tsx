@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BriefcaseBusiness, Car, ChevronRight, LogOut, ShieldCheck, Tags, Trash2 } from "lucide-react";
+import { BriefcaseBusiness, Car, ChevronRight, KeyRound, LogOut, ShieldCheck, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type User } from "../api";
@@ -36,6 +36,9 @@ export function AccountPage() {
   const [geoError, setGeoError] = useState<Error | null>(null);
   const [closing, setClosing] = useState(false);
   const [password, setPassword] = useState("");
+  const [changing, setChanging] = useState<"form" | "done" | null>(null);
+  const [passwords, setPasswords] = useState({ current: "", password: "" });
+  const change = useAction(() => api("/me/password", { body: passwords }), [], () => { setPasswords({ current: "", password: "" }); setChanging("done"); });
   // Sur un appareil partagé, rien du compte précédent ne doit rester en mémoire.
   const signedOut = () => { client.removeQueries({ predicate: (q) => ["lists", "list", "basket", "reviews"].includes(String(q.queryKey[0])) }); client.setQueryData(["me"], { user: null }); };
   const logout = useAction(() => api("/auth/logout", { method: "POST" }), [], signedOut);
@@ -55,10 +58,16 @@ export function AccountPage() {
             <ErrorText error={geoError} />
             <label>Coût d'un kilomètre ({f.currencyLabel})<input inputMode="decimal" value={cost} placeholder="0" onChange={(e) => { setCost(e.target.value); const v = f.parseMoney(e.target.value); updateSettings({ costPerKm: v && v > 0 ? Math.min(v, 100_000) : 0 }); }} /></label>
           </form></details>
-        {user && <><button onClick={() => logout.mutate(undefined)}><LogOut size={24} aria-hidden />Se déconnecter</button>
+        {user && <><button onClick={() => { change.reset(); setChanging("form"); }}><KeyRound size={24} aria-hidden />Changer mon mot de passe</button>
+          <button onClick={() => logout.mutate(undefined)}><LogOut size={24} aria-hidden />Se déconnecter</button>
           <button onClick={() => setClosing(true)}><Trash2 size={24} aria-hidden />Supprimer mon compte</button></>}
       </div>
       <ErrorText error={logout.error} />
+      {changing && <Dialog title={changing === "done" ? "Mot de passe changé" : "Changer mon mot de passe"} onClose={() => setChanging(null)}>
+        {changing === "done" ? <p>Vos autres appareils ont été déconnectés.</p> : <form className="form" onSubmit={(e) => { e.preventDefault(); change.mutate(undefined); }}>
+          <label>Mot de passe actuel<input required type="password" autoComplete="current-password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} /></label>
+          <label>Nouveau mot de passe<span className="muted">10 caractères au moins</span><input required type="password" minLength={10} autoComplete="new-password" value={passwords.password} onChange={(e) => setPasswords({ ...passwords, password: e.target.value })} /></label>
+          <ErrorText error={change.error} /><button className="btn primary" disabled={change.isPending}>Changer le mot de passe</button></form>}</Dialog>}
       {closing && <Dialog title="Supprimer votre compte ?" onClose={() => setClosing(false)}><form className="form" onSubmit={(e) => { e.preventDefault(); remove.mutate(undefined); }}>
         <p>Cette action est définitive. Vos listes et votre fiche professionnelle seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
     </div>

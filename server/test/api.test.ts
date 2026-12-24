@@ -1,7 +1,7 @@
 import { saveCompanies } from "../src/services/companies.js";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildApp } from "../src/app.js";
+import { buildApp, loggedUrl } from "../src/app.js";
 import { removeDemo, seedDemo } from "../src/cli/seed-demo.js";
 import { createPool, type Db, migrate } from "../src/db.js";
 import { submitPrice } from "../src/prices/ingest.js";
@@ -315,5 +315,72 @@ describe("prestations", () => {
     // Un fichier vide ou tronqué ne vide pas l'annuaire.
     await expect(saveCompanies(db, [])).rejects.toThrow(/incomplet/);
     expect(await names()).toEqual(["Salon Bis"]);
+  });
+});
+
+describe("sécurité", () => {
+  const login = (target: FastifyInstance, url: string, email: string, ip: string, password = "faux") =>
+    target.inject({ method: "POST", url, payload: { email, password }, remoteAddress: ip });
+
+  it("une adresse écrite autrement n'échappe pas à la limite d'essais", async () => {
+    const limited = await buildApp(db);
+    const codes: number[] = [];
+    for (let i = 0; i < 11; i++) codes.push((await login(limited, "/%61pi/auth/login", `inconnu${i}@test.pf`, "198.51.100.7")).statusCode);
+    expect(codes).toEqual([...Array(10).fill(401), 429]);
+    await limited.close();
+  });
+  it("bloque les essais sur un compte même en changeant d'adresse IP, et pas les autres comptes", async () => {
+    await signUp();
+    const email = `personne${n}@test.pf`;
+    await signUp();
+    const tries = await Promise.all(Array.from({ length: 20 }, (_, i) => login(app, "/api/auth/login", email.toUpperCase(), `10.1.0.${i}`)));
+    expect(tries.every((r) => r.statusCode === 401)).toBe(true);
+    expect((await login(app, "/api/auth/login", email, "10.2.0.1", "motdepasse-long")).statusCode).toBe(429);
+    expect((await login(app, "/api/auth/login", `personne${n}@test.pf`, "10.2.0.1", "motdepasse-long")).statusCode).toBe(200);
+  });
+  it("changer de mot de passe déconnecte les autres appareils", async () => {
+    const here = await signUp();
+    const email = `personne${n}@test.pf`;
+    const elsewhere = { id: here.id, token: (await call("POST", "/api/auth/login", { email, password: "motdepasse-long" })).body.token };
+    const change = (current: string, password: string) => call("POST", "/api/me/password", { current, password }, here);
+    expect((await change("faux", "nouveau-mot-de-passe")).status).toBe(403);
+    expect((await change("motdepasse-long", "1234567890")).status).toBe(400);
+    expect((await change("motdepasse-long", "nouveau-mot-de-passe")).status).toBe(200);
+    expect((await call("GET", "/api/me", undefined, here)).body.user.id).toBe(here.id);
+    expect((await call("GET", "/api/me", undefined, elsewhere)).body.user).toBeNull();
+    expect((await call("POST", "/api/auth/login", { email, password: "motdepasse-long" })).status).toBe(401);
+    expect((await call("POST", "/api/auth/login", { email, password: "nouveau-mot-de-passe" })).status).toBe(200);
+  });
+  it("une personne seule ne déplace pas un prix par étapes ni par une fausse promotion", async () => {
+    const admin = await signUp(true), user = await signUp();
+    const storeId = await addStore(admin, "Étapes"), elsewhere = await addStore(admin, "Étapes ailleurs"), productId = await addProduct(admin, "Étapes");
+    const post = async (as: Client, amount: number, over = {}) => (await call("POST", "/api/prices", { productId, storeId, amount, ...over }, as)).body;
+    await post(admin, 1000);
+    expect((await post(user, 400)).outcome).toBe("accepted");
+    const second = await post(user, 150);
+    expect(second.outcome).toBe("quarantined");
+    expect((await post(user, 1, { isPromo: true, regularAmount: 1000 })).outcome).toBe("quarantined");
+    expect((await post(user, 500, { storeId: elsewhere })).outcome).toBe("accepted");
+    expect((await post(user, 180, { storeId: elsewhere })).outcome).toBe("quarantined");
+    // Une fois accepté par l'équipe, le nouveau prix sert de référence.
+    await call("POST", `/api/admin/reviews/${second.observationId}`, { accept: true }, admin);
+    expect((await post(user, 160)).outcome).toBe("accepted");
+  });
+  it("une fiche masquée ne revient pas en la supprimant puis en la recréant", async () => {
+    const admin = await signUp(true), pro = await signUp();
+    const profile = { name: "Masquée", area: "Tahaa" };
+    const { id } = (await call("POST", "/api/providers", profile, pro)).body;
+    await call("POST", `/api/admin/providers/${id}/visibility`, { hidden: true }, admin);
+    expect((await call("DELETE", `/api/providers/${id}`, undefined, pro)).status).toBe(403);
+    expect((await call("POST", "/api/providers", profile, pro)).status).toBe(409);
+    expect((await call("DELETE", `/api/providers/${id}`, undefined, admin)).status).toBe(200);
+  });
+  it("refuse proprement un caractère nul et ne laisse rien de personnel en cache ou dans les journaux", async () => {
+    const user = await signUp();
+    expect((await call("GET", "/api/products?q=%00")).status).toBe(400);
+    expect((await call("POST", "/api/lists", { name: "a\u0000b" }, user)).status).toBe(400);
+    expect((await app.inject("/api/me")).headers["cache-control"]).toBe("no-store");
+    expect(loggedUrl("/api/stores?lat=-17.541&lng=-149.566")).toBe("/api/stores");
+    expect(loggedUrl("/rejoindre/jeton-secret?x=1")).toBe("/rejoindre/…");
   });
 });
