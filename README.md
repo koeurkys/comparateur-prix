@@ -40,7 +40,15 @@ La base de test se crée une fois : `docker compose exec db createdb -U prix pri
 
 ## Mettre en ligne
 
-`render.yaml` décrit un service Render gratuit. Il suffit d'une base PostgreSQL (Neon par exemple) et de saisir son adresse dans `DATABASE_URL`. Ajoutez `?sslmode=require` si l'hébergeur de la base l'exige.
+`render.yaml` décrit un service Render gratuit, à créer comme Blueprint à partir de ce dépôt.
+
+1. Créez une base PostgreSQL, par exemple sur Neon, et copiez son adresse de connexion.
+2. Créez le Blueprint et collez cette adresse dans `DATABASE_URL`, directement dans Render. Elle contient un mot de passe : ne l'écrivez jamais dans le dépôt.
+3. Créez votre compte dans l'application, puis donnez-lui les droits de l'équipe dans l'éditeur SQL de la base : `UPDATE users SET role = 'admin' WHERE lower(email) = lower('adresse@exemple.pf');`
+
+La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
+
+L'offre gratuite de Render met le service en veille : la première visite peut prendre environ une minute.
 
 ## Organisation du code
 

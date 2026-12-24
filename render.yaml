@@ -12,3 +12,5 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: NODE_VERSION, value: "22" }
       - { key: DATABASE_URL, sync: false }
+      # "true" charge les magasins et prix fictifs, "false" les retire au démarrage suivant.
+      - { key: DEMO_DATA, value: "true" }
