@@ -13,6 +13,7 @@ import * as catalog from "./catalog.js";
 import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
 import * as lists from "./lists.js";
+import { Quota } from "./quota.js";
 import { registerServices } from "./services/routes.js";
 import { compareSellers } from "./sellers.js";
 import { reviewPrice, submitPrice } from "./prices/ingest.js";
@@ -22,6 +23,8 @@ const text = (max: number, label: string) => z.string().trim().min(1, `${label} 
 const flag = z.enum(["true", "false"]).transform((v) => v === "true");
 const day = z.iso.date("Date incorrecte.");
 const amount = z.number("Indiquez un prix.").int().positive("Indiquez un prix.").max(1_000_000_000);
+
+const DAY = 86_400_000;
 
 const place = z.object({
   area: z.string().max(80).optional(),
@@ -36,10 +39,18 @@ const uuid = (req: FastifyRequest, key = "id") => {
   return parsed.data;
 };
 
+/** Adresse écrite dans les journaux : sans la recherche ni la position, et sans le jeton d'une invitation. */
+export const loggedUrl = (url: string) => url.replace(/\?.*$/s, "").replace(/^(\/rejoindre\/).+/, "$1…");
+
+/** La route reconnue fait foi, pas l'adresse reçue : « /%61pi/… » mène aussi à l'API. */
+const isApi = (req: FastifyRequest) => req.routeOptions.url?.startsWith("/api/") ?? false;
+
 export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: boolean } = {}) {
   const proxies = Number(process.env.TRUSTED_PROXIES ?? 1);
   const app = Fastify({
-    logger: options.logger ?? false,
+    logger: options.logger ? {
+      serializers: { req: (req: FastifyRequest) => ({ method: req.method, url: loggedUrl(req.url), remoteAddress: req.ip }) },
+    } : false,
     // Nombre de relais de l'hébergeur à croire pour connaître l'adresse IP du visiteur.
     trustProxy: (_address, hop) => hop < proxies,
   });
@@ -51,6 +62,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
       directives: {
         // Les images de produits et les tuiles de carte viennent d'autres sites, toujours en HTTPS.
         "img-src": ["'self'", "data:", "https:"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "font-src": ["'self'", "data:"],
         "upgrade-insecure-requests": process.env.NODE_ENV === "production" ? [] : null,
       },
     },
@@ -62,15 +75,19 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   await app.register(cookie);
   if (options.rateLimit ?? true) await app.register(rateLimit, {
     max: 300, timeWindow: "1 minute",
-    // Les fichiers de l'interface et les photos ne comptent pas : plusieurs personnes partagent souvent la même adresse.
-    allowList: (req) => !req.url.startsWith("/api/") || (req.method === "GET" && req.url.startsWith("/api/photos/")),
+    // Les fichiers de l'interface ne comptent pas : plusieurs personnes partagent souvent la même adresse.
+    allowList: (req) => !isApi(req),
   });
   const strict = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+  // Une page de résultats affiche jusqu'à 100 photos : elles ont leur propre compteur, plus large.
+  const images = { config: { rateLimit: { max: 1500, timeWindow: "1 minute" } } };
   const writes = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
 
   app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, reply) => {
     if (err instanceof ZodError) return reply.code(400).send({ error: err.issues[0]?.message ?? "Demande incorrecte." });
     if (err instanceof AppError) return reply.code(err.statusCode).send({ error: err.message });
+    // Caractère que PostgreSQL ne sait pas ranger dans un texte.
+    if (err.code === "22021") return reply.code(400).send({ error: "Demande incorrecte." });
     if (err.statusCode === 429) return reply.code(429).send({ error: "Trop d'essais. Patientez une minute." });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: "Demande incorrecte." });
     req.log.error(err);
@@ -78,8 +95,12 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   });
 
   app.decorateRequest("user", null);
-  app.addHook("onRequest", async (req) => {
-    if (!req.url.startsWith("/api/")) return;
+  app.addHook("onRequest", async (req, reply) => {
+    // L'interface n'utilise que la position, jamais la caméra ni le micro.
+    reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(self)");
+    if (!isApi(req)) return;
+    // Aucune réponse personnelle ne doit rester dans un cache intermédiaire. Les photos publiques remplacent cette valeur.
+    reply.header("cache-control", "no-store");
     const token = auth.readToken(req);
     if (token) req.user = await auth.findSession(db, token);
   });
@@ -90,10 +111,9 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   });
 
   // --- Comptes ---
-  const credentials = z.object({
-    email: z.email("Adresse e-mail incorrecte.").max(200),
-    password: z.string().min(10, "Le mot de passe doit contenir au moins 10 caractères.").max(200),
-  });
+  const newPassword = z.string().min(10, "Le mot de passe doit contenir au moins 10 caractères.").max(200)
+    .refine((p) => !auth.isTooCommon(p), "Ce mot de passe est trop facile à deviner. Choisissez-en un autre.");
+  const credentials = z.object({ email: z.email("Adresse e-mail incorrecte.").max(200), password: newPassword });
   app.post("/api/auth/register", strict, async (req, reply) => {
     const body = credentials.extend({ displayName: text(60, "Le prénom") }).parse(req.body);
     const row = (
@@ -118,6 +138,13 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     return { ok: true };
   });
   app.get("/api/me", async (req) => ({ user: req.user }));
+  app.post("/api/me/password", strict, async (req) => {
+    const user = auth.requireUser(req);
+    const body = z.object({ current: z.string().max(200), password: newPassword }).parse(req.body);
+    if (!(await auth.checkLogin(db, user.email, body.current))) throw new AppError(403, "Mot de passe actuel incorrect.");
+    await auth.changePassword(db, user.id, body.password, auth.readToken(req)!);
+    return { ok: true };
+  });
   app.post("/api/me/delete", strict, async (req, reply) => {
     const user = auth.requireUser(req);
     const { password } = z.object({ password: z.string().max(200) }).parse(req.body);
@@ -168,6 +195,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     const query = place.extend({ days: z.coerce.number().int().min(1).max(3660).default(365) }).parse(req.query);
     return { points: await catalog.priceHistory(db, params(req), query.days, query.area) };
   });
+  const productQuota = new Quota(100, DAY, "Vous avez ajouté beaucoup de produits aujourd'hui. Reprenez demain.");
   app.post("/api/products", writes, async (req, reply) => {
     const user = auth.requireUser(req);
     const body = z.object({
@@ -175,6 +203,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
       quantity: z.number("Indiquez le format.").positive("Indiquez le format.").max(1_000_000), unit: z.enum(["g", "ml", "piece"]),
       gtin: z.string().trim().regex(/^\d{8,14}$/, "Un code-barres contient de 8 à 14 chiffres.").nullish(),
     }).parse(req.body);
+    if (user.role !== "admin") productQuota.take(user.id);
     const category = (await db.query("SELECT id FROM categories WHERE slug = $1", [body.category])).rows[0];
     if (!category) throw new AppError(400, "Choisissez une catégorie.");
     const created = (
@@ -228,12 +257,14 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   });
 
   // --- Prix ---
+  const priceQuota = new Quota(500, DAY, "Vous avez signalé beaucoup de prix aujourd'hui. Reprenez demain.");
   app.post("/api/prices", writes, async (req, reply) => {
     const user = auth.requireUser(req);
     const body = z.object({
       productId: id, storeId: id, amount, isPromo: z.boolean().default(false),
       regularAmount: amount.nullish(), promoEndsOn: day.nullish(), observedOn: day.nullish(),
     }).parse(req.body);
+    if (user.role !== "admin") priceQuota.take(user.id);
     // Une date passée est rangée à midi UTC ; aujourd'hui (ou sans date) prend l'heure exacte.
     const backdated = body.observedOn ? new Date(`${body.observedOn}T12:00:00Z`) : null;
     const now = new Date();
@@ -266,7 +297,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     return { ok: true };
   });
 
-  registerServices(app, db, cache, { strict, writes });
+  registerServices(app, db, cache, { strict, writes, images });
 
   // --- Listes ---
   app.get("/api/lists", async (req) => ({ lists: await lists.myLists(db, auth.requireUser(req).id) }));

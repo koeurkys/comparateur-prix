@@ -1,8 +1,9 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Db } from "./db.js";
+import { type Db, transaction } from "./db.js";
 import { AppError } from "./errors.js";
+import { Quota } from "./quota.js";
 
 const scrypt = promisify<string, Buffer, number, ScryptOptions, Buffer>(scryptCb);
 const COST = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -33,12 +34,26 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return expected.length === actual.length && timingSafeEqual(actual, expected);
 }
 
+/** Écarte les mots de passe essayés en premier : une seule touche répétée, une suite de touches, un grand classique. */
+export function isTooCommon(password: string): boolean {
+  const p = password.toLowerCase();
+  return /^(.{1,3})\1+.?$/.test(p) || ["01234567890123456789", "azertyuiopqsdfghjklm", "qwertyuiopasdfghjkl", "abcdefghijklmnopqrstuvwxyz"].some((s) => s.includes(p))
+    || /^(motdepasse|password|azertyuiop|qwertyuiop|1234567890)[\d!.]*$/.test(p);
+}
+
+// Par adresse e-mail, connue ou non : changer d'adresse IP ne donne pas d'essais supplémentaires.
+const attempts = new Quota(20, 15 * 60_000, "Trop d'essais pour ce compte. Patientez 15 minutes.");
+
 /** Compare à un hachage factice quand le compte n'existe pas : même durée, donc pas d'indice. */
 const dummyHash = hashPassword(randomBytes(16).toString("hex"));
 export async function checkLogin(db: Db, email: string, password: string): Promise<User | null> {
+  const key = email.toLowerCase();
+  attempts.take(key);
   const row = (await db.query("SELECT * FROM users WHERE lower(email) = lower($1)", [email])).rows[0];
   const ok = await verifyPassword(password, row?.password_hash ?? (await dummyHash));
-  return row && ok ? toUser(row) : null;
+  if (!row || !ok) return null;
+  attempts.reset(key);
+  return toUser(row);
 }
 
 const digest = (token: string) => createHash("sha256").update(token).digest();
@@ -76,6 +91,15 @@ export async function findSession(db: Db, token: string): Promise<User | null> {
 
 export const closeSession = (db: Db, token: string) =>
   db.query("DELETE FROM sessions WHERE token_hash = $1", [digest(token)]);
+
+/** Déconnecte aussi les autres appareils : c'est ce qu'on attend quand un mot de passe a fuité. */
+export async function changePassword(db: Db, userId: string, password: string, currentToken: string) {
+  const hash = await hashPassword(password);
+  await transaction(db, async (tx) => {
+    await tx.query("UPDATE users SET password_hash = $2 WHERE id = $1", [userId, hash]);
+    await tx.query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", [userId, digest(currentToken)]);
+  });
+}
 
 export function requireUser(req: FastifyRequest): User {
   if (!req.user) throw new AppError(401, "Connectez-vous pour continuer.");
