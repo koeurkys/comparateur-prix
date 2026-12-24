@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { optimizeBasket } from "../src/basket.js";
+import { effectivePrice, median, unitPrice } from "../src/prices/freshness.js";
+import { assessAmount } from "../src/prices/ingest.js";
+
+const now = new Date("2026-12-24T09:00:00Z"); // 23 décembre, 23 h à Tahiti
+const TZ = "Pacific/Tahiti";
+const price = (over = {}) => ({
+  amount: 100, is_promo: false, regular_amount: null, promo_ends_on: null, confidence: 90,
+  last_verified_at: new Date(now.getTime() - 2 * 86_400_000), ...over,
+});
+const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+
+describe("statut d'un prix", () => {
+  it.each([
+    [price(), "verified", true],
+    [price({ confidence: 60 }), "recent", true],
+    [price({ last_verified_at: daysAgo(10) }), "recent", true],
+    [price({ last_verified_at: daysAgo(15) }), "unverified", false],
+    [price({ confidence: 45 }), "unverified", false],
+  ])("cas %#", (p, status, current) => {
+    expect(effectivePrice(p, now, TZ)).toMatchObject({ status, current });
+  });
+
+  it("une promotion se termine à minuit heure locale, puis n'est plus un prix actuel", () => {
+    const promo = price({ amount: 80, is_promo: true, regular_amount: 100 });
+    expect(effectivePrice({ ...promo, promo_ends_on: "2026-12-23" }, now, TZ)).toMatchObject({ amount: 80, current: true, promo: { percent: 20 } });
+    expect(effectivePrice({ ...promo, promo_ends_on: "2026-12-22" }, now, TZ)).toMatchObject({ amount: 100, status: "promo_expired", current: false, promo: null });
+  });
+});
+
+it("calcule le prix à l'unité et la médiane", () => {
+  expect(unitPrice(240, 500, "g")).toBe(480);
+  expect(unitPrice(690, 12, "piece")).toBe(57.5);
+  expect(median([300, 100, 200])).toBe(200);
+  expect(median([])).toBeNull();
+});
+
+it("repère les prix aberrants", () => {
+  expect(assessAmount(100, null).quarantine).toBe(false);
+  expect(assessAmount(1000, 100).quarantine).toBe(true);
+  expect(assessAmount(20, 100).quarantine).toBe(true);
+  expect(assessAmount(170, 100)).toMatchObject({ quarantine: false, penalty: 15 });
+  expect(assessAmount(120, 100).penalty).toBe(0);
+});
+
+describe("panier", () => {
+  const line = (productId: number, prices: Record<number, number>, quantity = 1) => ({
+    productId, quantity, prices: new Map(Object.entries(prices).map(([k, v]) => [Number(k), v])),
+  });
+  const store = (id: number, distanceKm: number | null = null) => ({ id, distanceKm });
+
+  it("compare un seul magasin et la répartition", () => {
+    const r = optimizeBasket([line(1, { 1: 100, 2: 150 }, 2), line(2, { 1: 300, 2: 200 })], [store(1), store(2)], 0);
+    expect(r.bestStoreId).toBe(1);
+    expect(r.singleStore[0]).toMatchObject({ total: 500, estimatedTotal: 0 });
+    expect(r.split).toMatchObject({ total: 400 });
+    expect(r.splitSavings).toBe(100);
+  });
+  it("renonce à un second magasin si le trajet coûte plus que l'économie", () => {
+    const lines = [line(1, { 1: 100, 2: 150 }), line(2, { 1: 300, 2: 200 })];
+    const r = optimizeBasket(lines, [store(1, 1), store(2, 10)], 50);
+    expect(r.split!.stores.map((s) => s.storeId)).toEqual([1]);
+    expect(r.split!.total).toBe(500);
+    expect(r.splitSavings).toBe(0);
+  });
+  it("sépare le connu de l'estimé et ne recommande pas un magasin presque vide", () => {
+    const lines = [1, 2, 3, 4].map((id) => line(id, id === 1 ? { 1: 100, 2: 10 } : { 1: 100 }));
+    const r = optimizeBasket(lines, [store(1), store(2)], 0);
+    const second = r.singleStore.find((s) => s.storeId === 2)!;
+    expect(second).toMatchObject({ knownTotal: 10, estimatedTotal: 300, estimatedProductIds: [2, 3, 4] });
+    expect(r.bestStoreId).toBe(1);
+  });
+  it("signale les produits sans prix au lieu de les compter à zéro", () => {
+    const r = optimizeBasket([line(1, {}), line(2, { 1: 50 })], [store(1)], 0);
+    expect(r.unpricedProductIds).toEqual([1]);
+    expect(optimizeBasket([line(1, {})], [store(1)], 0)).toMatchObject({ bestStoreId: null, split: null });
+  });
+});

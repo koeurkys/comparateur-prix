@@ -1,0 +1,172 @@
+import type { Db } from "./db.js";
+import { notFound } from "./errors.js";
+import { effectivePrice, unitPrice, type EffectivePrice } from "./prices/freshness.js";
+
+export interface Position { lat: number; lng: number }
+
+export interface StorePrice extends EffectivePrice {
+  storeId: number;
+  storeName: string;
+  unitPrice: number;
+  confidence: number;
+  source: string;
+  collectedAt: Date;
+  lastVerifiedAt: Date;
+  distanceKm: number | null;
+}
+
+export interface ProductSummary {
+  id: number;
+  gtin: string | null;
+  name: string;
+  brand: string;
+  category: string;
+  categoryName: string;
+  quantity: number;
+  unit: "g" | "ml" | "piece";
+  imageUrl: string | null;
+  isDemo: boolean;
+  prices: StorePrice[];
+}
+
+export function distanceKm(a: Position, b: Position): number {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 12_742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export interface SearchFilters {
+  q?: string;
+  ids?: number[];
+  category?: string;
+  brand?: string;
+  storeId?: number;
+  area?: string;
+  maxPrice?: number;
+  maxDistanceKm?: number;
+  promoOnly?: boolean;
+  sort?: "relevance" | "price" | "unit_price" | "discount";
+  limit?: number;
+  offset?: number;
+}
+
+const SELECT_PRODUCT = `
+  SELECT p.id, p.gtin, p.name, p.brand, p.quantity, p.unit, p.image_url, p.is_demo, c.slug, c.name AS category_name
+  FROM products p JOIN categories c ON c.id = p.category_id`;
+
+/** Produits retenus par le texte avant le tri par prix, qui dépend de la fraîcheur et se fait ici. */
+const MAX_MATCHES = 500;
+
+export async function searchProducts(db: Db, f: SearchFilters, position: Position | null, now = new Date()) {
+  const params: unknown[] = [];
+  const where: string[] = [];
+  const bind = (v: unknown) => `$${params.push(v)}`;
+  let order = "p.name, p.id";
+
+  const q = f.q?.trim();
+  if (q && /^\d{8,14}$/.test(q)) where.push(`p.gtin = ${bind(q)}`);
+  else if (q) {
+    const text = `normalize_text(${bind(q)})`;
+    // Chaque mot doit apparaître (même au milieu d'un mot), ou l'ensemble doit ressembler au nom : « chocolta ».
+    const words = q.split(/\s+/).slice(0, 8).map((w) => `p.search_text LIKE '%' || normalize_text(${bind(w.replace(/[\\%_]/g, "\\$&"))}) || '%'`);
+    where.push(`((${words.join(" AND ")}) OR ${text} <% p.search_text)`);
+    order = `(${words.join(" AND ")}) DESC, word_similarity(${text}, p.search_text) DESC, p.name, p.id`;
+  }
+  if (f.ids) where.push(`p.id = ANY(${bind(f.ids)})`);
+  if (f.category) where.push(`c.slug = ${bind(f.category)}`);
+  if (f.brand) where.push(`normalize_text(p.brand) = normalize_text(${bind(f.brand)})`);
+
+  const { rows } = await db.query(
+    `${SELECT_PRODUCT} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order} LIMIT ${MAX_MATCHES}`,
+    params,
+  );
+  const prices = await loadPrices(db, rows.map((r) => r.id), position, now, f.area);
+  let products = rows.map((r) => toSummary(r, prices.get(r.id) ?? []));
+
+  const priceFilter = f.storeId || f.maxPrice || f.maxDistanceKm || f.promoOnly;
+  if (priceFilter) {
+    products = products
+      .map((p) => ({
+        ...p,
+        prices: p.prices.filter((x) =>
+          (!f.storeId || x.storeId === f.storeId)
+          && (!f.maxDistanceKm || (x.distanceKm !== null && x.distanceKm <= f.maxDistanceKm))
+          && (!f.maxPrice || (x.current && x.amount <= f.maxPrice))
+          && (!f.promoOnly || (x.current && x.promo !== null))),
+      }))
+      .filter((p) => p.prices.length > 0);
+  }
+  const best = (p: ProductSummary) => p.prices.find((x) => x.current);
+  const by = (value: (p: ProductSummary) => number | undefined) =>
+    products.sort((a, b) => (value(a) ?? Infinity) - (value(b) ?? Infinity));
+  if (f.sort === "price") by((p) => best(p)?.amount);
+  if (f.sort === "unit_price") by((p) => best(p)?.unitPrice);
+  if (f.sort === "discount") by((p) => -Math.max(0, ...p.prices.filter((x) => x.current).map((x) => x.promo?.percent ?? 0)));
+
+  const offset = f.offset ?? 0;
+  return { total: products.length, products: products.slice(offset, offset + (f.limit ?? 24)) };
+}
+
+const toSummary = (r: Record<string, any>, prices: StorePrice[]): ProductSummary => ({
+  id: r.id, gtin: r.gtin, name: r.name, brand: r.brand, category: r.slug, categoryName: r.category_name,
+  quantity: r.quantity, unit: r.unit, imageUrl: r.image_url, isDemo: r.is_demo,
+  prices: prices.map((p) => ({ ...p, unitPrice: unitPrice(p.amount, r.quantity, r.unit) })),
+});
+
+/** Prix par produit : d'abord les prix actuels du moins cher au plus cher, puis les autres. */
+export async function loadPrices(db: Db, productIds: number[], position: Position | null, now: Date, area?: string) {
+  const { rows } = await db.query(
+    `SELECT cp.*, s.name AS store_name, s.lat, s.lng, r.timezone, src.name AS source_name
+     FROM current_prices cp JOIN stores s ON s.id = cp.store_id JOIN regions r ON r.id = s.region_id
+     JOIN sources src ON src.id = cp.source_id
+     WHERE cp.product_id = ANY($1) AND ($2::text IS NULL OR s.area = $2)`,
+    [productIds, area ?? null],
+  );
+  const result = new Map<number, StorePrice[]>();
+  for (const r of rows) {
+    const list = result.get(r.product_id) ?? [];
+    result.set(r.product_id, list);
+    list.push({
+      ...effectivePrice(r, now, r.timezone),
+      storeId: r.store_id, storeName: r.store_name, unitPrice: 0, confidence: r.confidence, source: r.source_name,
+      collectedAt: r.collected_at, lastVerifiedAt: r.last_verified_at,
+      distanceKm: position && r.lat !== null && r.lng !== null ? distanceKm(position, r) : null,
+    });
+  }
+  for (const list of result.values())
+    list.sort((a, b) => Number(b.current) - Number(a.current) || a.amount - b.amount || a.storeName.localeCompare(b.storeName));
+  return result;
+}
+
+export async function getProduct(db: Db, id: number, position: Position | null, area?: string): Promise<ProductSummary> {
+  const { products } = await searchProducts(db, { ids: [id], area }, position);
+  if (!products[0]) throw notFound("Produit");
+  return products[0];
+}
+
+/** Même catégorie, même type d'unité, nom proche, et moins cher au kilo, au litre ou à la pièce. */
+export async function cheaperSimilar(db: Db, product: ProductSummary, position: Position | null, area?: string) {
+  const reference = product.prices.find((p) => p.current)?.unitPrice;
+  if (reference === undefined) return [];
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT p.id FROM products p JOIN categories c ON c.id = p.category_id
+     WHERE c.slug = $1 AND p.unit = $2 AND p.id <> $3 AND similarity(normalize_text(p.name), normalize_text($4)) > 0.3
+     ORDER BY similarity(normalize_text(p.name), normalize_text($4)) DESC LIMIT 30`,
+    [product.category, product.unit, product.id, product.name],
+  );
+  const { products } = await searchProducts(db, { ids: rows.map((r) => r.id), area, sort: "unit_price", limit: 30 }, position);
+  return products.filter((p) => (p.prices.find((x) => x.current)?.unitPrice ?? Infinity) < reference).slice(0, 4);
+}
+
+export async function priceHistory(db: Db, productId: number, days: number, area?: string) {
+  const { rows } = await db.query(
+    `SELECT o.store_id AS "storeId", s.name AS "storeName", o.amount, o.is_promo AS "isPromo", o.observed_at AS "observedAt"
+     FROM price_observations o JOIN stores s ON s.id = o.store_id
+     WHERE o.product_id = $1 AND o.status = 'accepted' AND o.observed_at > now() - $2 * interval '1 day'
+       AND ($3::text IS NULL OR s.area = $3)
+     ORDER BY o.observed_at, o.id LIMIT 5000`,
+    [productId, days, area ?? null],
+  );
+  return rows;
+}

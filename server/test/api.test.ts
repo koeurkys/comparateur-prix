@@ -1,0 +1,213 @@
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { removeDemo, seedDemo } from "../src/cli/seed-demo.js";
+import { createPool, type Db, migrate } from "../src/db.js";
+import { submitPrice } from "../src/prices/ingest.js";
+
+// Ces tests vident la base : ils exigent une base dédiée, jamais DATABASE_URL.
+const url = process.env.TEST_DATABASE_URL ?? "postgres://prix:prix@localhost:5432/prix_test";
+let db: Db, app: FastifyInstance;
+
+type Client = { token: string; id: string };
+async function call(method: string, path: string, body?: unknown, as?: Client) {
+  const res = await app.inject({
+    method: method as "GET", url: path, payload: body as object | undefined,
+    headers: as ? { authorization: `Bearer ${as.token}` } : {},
+  });
+  return { status: res.statusCode, body: res.json(), cookies: res.cookies };
+}
+let n = 0;
+async function signUp(admin = false): Promise<Client> {
+  const email = `personne${++n}@test.pf`;
+  const r = await call("POST", "/api/auth/register", { email, password: "motdepasse-long", displayName: `Personne ${n}` });
+  expect(r.status).toBe(200);
+  if (admin) await db.query("UPDATE users SET role = 'admin' WHERE email = $1", [email]);
+  return { token: r.body.token, id: r.body.user.id };
+}
+const addStore = async (as: Client, name: string, over = {}) =>
+  (await call("POST", "/api/stores", { name, area: "Tahiti", lat: -17.54, lng: -149.56, ...over }, as)).body.id as number;
+const addProduct = async (as: Client, name: string, over = {}) =>
+  (await call("POST", "/api/products", { name, brand: "Test", category: "epicerie-salee", quantity: 500, unit: "g", ...over }, as)).body.id as number;
+const getPrices = async (id: number) => (await call("GET", `/api/products/${id}`)).body.product.prices;
+
+beforeAll(async () => {
+  db = createPool(url);
+  await db.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+  await migrate(db);
+  app = await buildApp(db, { rateLimit: false });
+});
+afterAll(async () => {
+  await app.close();
+  await db.end();
+});
+
+it("les migrations ne s'appliquent qu'une fois", async () => {
+  expect(await migrate(db)).toEqual([]);
+});
+
+describe("comptes", () => {
+  it("inscrit, connecte et déconnecte", async () => {
+    const user = await signUp();
+    expect((await call("GET", "/api/me", undefined, user)).body.user.id).toBe(user.id);
+    const login = await call("POST", "/api/auth/login", { email: `PERSONNE${n}@test.pf`, password: "motdepasse-long" });
+    expect(login.status).toBe(200);
+    expect(login.cookies[0]).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+    expect((await call("POST", "/api/auth/login", { email: `personne${n}@test.pf`, password: "faux" })).status).toBe(401);
+    expect((await call("POST", "/api/auth/register", { email: `personne${n}@test.pf`, password: "motdepasse-long", displayName: "X" })).status).toBe(409);
+    await call("POST", "/api/auth/logout", undefined, user);
+    expect((await call("GET", "/api/me", undefined, user)).body.user).toBeNull();
+  });
+  it("supprime le compte et ses listes, mais garde les relevés anonymes", async () => {
+    const admin = await signUp(true), user = await signUp();
+    const store = await addStore(admin, "Suppression"), product = await addProduct(user, "Produit gardé");
+    await call("POST", "/api/prices", { productId: product, storeId: store, amount: 100 }, user);
+    const list = (await call("POST", "/api/lists", { name: "À supprimer" }, user)).body.id;
+    expect((await call("POST", "/api/me/delete", { password: "non" }, user)).status).toBe(403);
+    expect((await call("POST", "/api/me/delete", { password: "motdepasse-long" }, user)).status).toBe(200);
+    expect((await db.query("SELECT 1 FROM lists WHERE id = $1", [list])).rowCount).toBe(0);
+    expect(await getPrices(product)).toHaveLength(1);
+  });
+});
+
+describe("prix", () => {
+  let admin: Client, a: Client, b: Client, store: number, other: number;
+  beforeAll(async () => {
+    admin = await signUp(true); a = await signUp(); b = await signUp();
+    store = await addStore(admin, "Alpha"); other = await addStore(admin, "Beta");
+  });
+  const post = (as: Client, productId: number, storeId: number, amount: number, over = {}) =>
+    call("POST", "/api/prices", { productId, storeId, amount, ...over }, as);
+
+  it("réserve l'ajout de magasins à l'équipe et l'ajout de prix aux personnes connectées", async () => {
+    expect((await call("POST", "/api/stores", { name: "X", area: "Y", lat: null, lng: null }, a)).status).toBe(403);
+    expect((await call("POST", "/api/prices", { productId: 1, storeId: 1, amount: 1 })).status).toBe(401);
+  });
+  it("devient vérifié quand une autre personne confirme, pas quand la même insiste", async () => {
+    const p = await addProduct(a, "Confirmation");
+    expect((await post(a, p, store, 200)).body).toMatchObject({ outcome: "accepted", confidence: 60 });
+    await post(a, p, store, 200);
+    expect((await getPrices(p))[0]).toMatchObject({ status: "recent", unitPrice: 400 });
+    expect((await post(b, p, store, 200)).body).toMatchObject({ outcome: "confirmed", confidence: 80 });
+    expect((await getPrices(p))[0]).toMatchObject({ status: "verified", amount: 200 });
+    // La première personne revient : la confiance n'augmente plus.
+    await db.query("UPDATE price_observations SET observed_at = observed_at - interval '2 days' WHERE product_id = $1", [p]);
+    expect((await post(a, p, store, 200)).body.confidence).toBe(80 - 20);
+  });
+  it("met un prix aberrant en quarantaine jusqu'à la décision de l'équipe", async () => {
+    const p = await addProduct(a, "Aberrant");
+    await post(a, p, store, 200);
+    const r = await post(b, p, store, 2000);
+    expect(r.body.outcome).toBe("quarantined");
+    expect((await getPrices(p))[0].amount).toBe(200);
+    expect((await call("GET", "/api/admin/reviews", undefined, a)).status).toBe(403);
+    expect((await call("GET", "/api/admin/reviews", undefined, admin)).body.reviews).toHaveLength(1);
+    await call("POST", `/api/admin/reviews/${r.body.observationId}`, { accept: true }, admin);
+    expect((await getPrices(p))[0]).toMatchObject({ amount: 2000, status: "verified" });
+    expect((await call("POST", `/api/admin/reviews/${r.body.observationId}`, { accept: false }, admin)).status).toBe(404);
+  });
+  it("un relevé ancien complète l'historique sans remplacer le prix courant", async () => {
+    const p = await addProduct(a, "Ancien");
+    await post(a, p, store, 200);
+    const old = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await post(b, p, store, 180, { observedOn: old });
+    expect((await getPrices(p))[0].amount).toBe(200);
+    expect((await call("GET", `/api/products/${p}/history`)).body.points.map((x: any) => x.amount)).toEqual([180, 200]);
+  });
+  it("ne classe jamais un prix périmé comme le moins cher", async () => {
+    const p = await addProduct(a, "Périmé");
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+    await post(a, p, store, 100, { observedOn: old });
+    await post(a, p, other, 150);
+    const prices = await getPrices(p);
+    expect(prices.map((x: any) => [x.amount, x.status])).toEqual([[150, "recent"], [100, "unverified"]]);
+  });
+  it("refuse une source non autorisée et une date future", async () => {
+    const p = await addProduct(a, "Source");
+    await expect(submitPrice(db, { productId: p, storeId: store, source: "dgae", amount: 1, observedAt: new Date() })).rejects.toThrow("pas encore autorisée");
+    await expect(submitPrice(db, { productId: p, storeId: store, source: "user", amount: 1, observedAt: new Date(Date.now() + 9e7) })).rejects.toThrow("futur");
+  });
+  it("refuse une promotion incohérente", async () => {
+    const p = await addProduct(a, "Promo");
+    expect((await post(a, p, store, 200, { isPromo: true, regularAmount: 150 })).status).toBe(400);
+    expect((await post(a, p, store, 90, { isPromo: true, regularAmount: 300, promoEndsOn: "2099-01-01" })).body.outcome).toBe("accepted");
+    expect((await getPrices(p))[0].promo).toMatchObject({ percent: 70 });
+  });
+});
+
+describe("recherche", () => {
+  let admin: Client;
+  beforeAll(async () => {
+    admin = await signUp(true);
+    await addProduct(admin, "Chocolat au lait", { gtin: "3017620422003", brand: "Délice" });
+    await addProduct(admin, "Crème 100% entière");
+  });
+  const names = async (q: string) =>
+    (await call("GET", `/api/products?q=${encodeURIComponent(q)}`)).body.products.map((p: any) => p.name);
+
+  it("trouve par nom, marque, code-barres, sans accent et avec une faute", async () => {
+    for (const q of ["chocolat", "delice", "lait choco", "chocolta", "3017620422003", "CHOCOLÀT"]) expect(await names(q), q).toContain("Chocolat au lait");
+    expect(await names("creme")).toEqual(["Crème 100% entière"]);
+    expect(await names("xyzzy")).toEqual([]);
+  });
+  it("traite % et _ comme du texte", async () => {
+    expect(await names("100%")).toEqual(["Crème 100% entière"]);
+    expect(await names("_____")).toEqual([]);
+  });
+  it("refuse un doublon", async () => {
+    expect((await call("POST", "/api/products", { name: "CHOCOLAT au lait", brand: "delice", category: "epicerie-salee", quantity: 500, unit: "g" }, admin)).status).toBe(409);
+  });
+});
+
+describe("listes", () => {
+  it("partage, synchronise et protège", async () => {
+    const owner = await signUp(), friend = await signUp(), stranger = await signUp();
+    const id = (await call("POST", "/api/lists", { name: "Semaine" }, owner)).body.id;
+    expect((await call("GET", `/api/lists/${id}`, undefined, stranger)).status).toBe(404);
+    expect((await call("GET", "/api/lists/pas-un-id", undefined, owner)).status).toBe(404);
+
+    const { inviteToken } = (await call("POST", `/api/lists/${id}/share`, { enabled: true }, owner)).body;
+    expect((await call("POST", "/api/lists/join", { token: inviteToken }, friend)).body.id).toBe(id);
+    const p = await addProduct(owner, "Partagé");
+    await call("POST", `/api/lists/${id}/items`, { productId: p, quantity: 2 }, friend);
+    await call("POST", `/api/lists/${id}/items`, { productId: p }, owner);
+    await call("POST", `/api/lists/${id}/items`, { label: "Pain" }, owner);
+    const list = (await call("GET", `/api/lists/${id}`, undefined, friend)).body.list;
+    expect(list.items.map((i: any) => [i.name, i.quantity])).toEqual([["Partagé", 3], ["Pain", 1]]);
+    expect(list.inviteToken).toBeNull();
+    await call("PATCH", `/api/lists/${id}/items/${list.items[0].id}`, { checked: true }, friend);
+    expect((await call("GET", "/api/lists", undefined, owner)).body.lists[0]).toMatchObject({ itemCount: 2, checkedCount: 1, memberCount: 2 });
+
+    // Un article d'une autre liste reste hors d'atteinte.
+    const mine = (await call("POST", "/api/lists", { name: "Autre" }, stranger)).body.id;
+    expect((await call("PATCH", `/api/lists/${mine}/items/${list.items[0].id}`, { quantity: 9 }, stranger)).status).toBe(404);
+
+    expect((await call("DELETE", `/api/lists/${id}`, undefined, friend)).status).toBe(403);
+    await call("DELETE", `/api/lists/${id}/members/${friend.id}`, undefined, owner);
+    expect((await call("GET", `/api/lists/${id}`, undefined, friend)).status).toBe(404);
+    expect((await call("POST", "/api/lists/join", { token: inviteToken }, friend)).status).toBe(404);
+  });
+  it("estime le panier en ignorant les articles cochés et libres", async () => {
+    const admin = await signUp(true);
+    const s1 = await addStore(admin, "Panier 1", { area: "Moorea" }), s2 = await addStore(admin, "Panier 2", { area: "Moorea" });
+    const p1 = await addProduct(admin, "Article un"), p2 = await addProduct(admin, "Article deux");
+    for (const [p, s, amount] of [[p1, s1, 100], [p1, s2, 130], [p2, s1, 300], [p2, s2, 250]]) await call("POST", "/api/prices", { productId: p, storeId: s, amount }, admin);
+    const id = (await call("POST", "/api/lists", { name: "Panier" }, admin)).body.id;
+    for (const item of [{ productId: p1, quantity: 2 }, { productId: p2 }, { label: "Fleurs" }]) await call("POST", `/api/lists/${id}/items`, item, admin);
+    const basket = (await call("GET", `/api/lists/${id}/basket?area=Moorea`, undefined, admin)).body;
+    expect(basket).toMatchObject({ bestStoreId: s1, itemCount: 2, freeTextCount: 1, splitSavings: 50, split: { total: 450 } });
+    expect(basket.singleStore[0].total).toBe(500);
+  });
+});
+
+it("la démonstration se charge deux fois et se retire sans toucher au reste", async () => {
+  const count = async () => (await db.query("SELECT (SELECT count(*) FROM products) AS p, (SELECT count(*) FROM price_observations) AS o")).rows[0];
+  const before = await count();
+  await seedDemo(db);
+  const loaded = await count();
+  await seedDemo(db);
+  expect(await count()).toEqual(loaded);
+  expect((await call("GET", "/api/products?area=Tahiti&promoOnly=true&sort=discount")).body.total).toBeGreaterThan(3);
+  await removeDemo(db);
+  expect(await count()).toEqual(before);
+});
