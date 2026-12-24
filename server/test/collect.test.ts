@@ -40,6 +40,8 @@ describe("lecture des pages", () => {
     expect(name("FIFA 23 PS5", "<p>Jeu d'occasion</p>")).toBe("FIFA 23 PS5 (occasion)");
     expect(name("GOD OF WAR PS4")).toBe("GOD OF WAR PS4 (état non précisé)");
     expect(name("Samsung Galaxy S23", "", "128 Go / Noir / Produit neuf")).toBe("Samsung Galaxy S23 (128 Go, Noir, Produit neuf)");
+    expect(name("Apple Magic TrackPad 2", "", "A+ (Comme neuf)")).toBe("Apple Magic TrackPad 2 (occasion, comme neuf)");
+    expect(name("Apple iPad 10,9", "", "A+ (Excellent état) / 64 Go / Jaune")).toBe("Apple iPad 10,9 (occasion, excellent état, 64 Go, Jaune)");
     expect(name("Pèse-bagages")).toBe("Pèse-bagages");
   });
   it("écarte les réparations et refuse une autre devise ou une page inconnue", () => {
@@ -111,8 +113,9 @@ describe("collecte", () => {
   it("confirme un prix inchangé sans gonfler l'historique et suit un changement", async () => {
     await run();
     await tomorrow();
-    pages[page(2)] = adoptPage({ name: "Deux 30 ml", sku: "3700000000028", price: "2290" });
+    pages[page(2)] = adoptPage({ name: "Deux bis 30 ml", sku: "3700000000028", price: "2290" });
     await run();
+    expect((await prices()).map((p) => p.name)).toEqual(["Deux bis 30 ml", "Un 30 ml"]);
     expect((await prices()).map((p) => p.amount)).toEqual([2290, 1500]);
     expect((await db.query("SELECT count(*)::int AS n FROM price_observations")).rows[0].n).toBe(3);
     expect((await db.query("SELECT bool_and(last_verified_at > now() - interval '1 minute') AS fresh FROM current_prices")).rows[0].fresh).toBe(true);

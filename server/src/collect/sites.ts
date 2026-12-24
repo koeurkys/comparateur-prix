@@ -52,6 +52,8 @@ export function packSize(name: string): Pick<CollectedItem, "quantity" | "unit">
 }
 
 const SERVICE = /^(remplacer|reconditionner|entretien|r[ée]paration)\b/i;
+/** État noté par Ecash sur ses articles d'occasion : « A+ (Comme neuf) », « B (Bon état) ». */
+const GRADE = /(?<![\p{L}\d])[A-D]\+? \(([^)]*)\)/u;
 const GAME = /\b(ps[345]|xbox|switch)\b/i;
 
 function parseEcash(html: string): CollectedItem[] {
@@ -66,9 +68,9 @@ function parseEcash(html: string): CollectedItem[] {
     const options = v.title === "Default Title" ? "" : decode(v.title).replace(/ \/ /g, ", ");
     // La boutique vend surtout de l'occasion : sans cette mention, le prix passerait pour celui d'un article neuf.
     const text = `${options} ${description}`;
-    const state = /neuf/i.test(options) ? "" : /\b[ABC] \(|\bétat\b/i.test(options) || /produit d'occasion|jeu d'occasion|reconditionné/i.test(text.replace(/’/g, "'")) ? "occasion"
+    const state = GRADE.test(options) || /\bétat\b|comme neuf/i.test(options) ? "occasion" : /neuf/i.test(options) ? "" : /produit d'occasion|jeu d'occasion|reconditionné/i.test(text.replace(/’/g, "'")) ? "occasion"
       : /produit neuf/i.test(description) ? "neuf" : GAME.test(title) && !/digital|code|carte|abonnement|manette|câble|chargeur|dock/i.test(title) ? "état non précisé" : "";
-    const details = [state, options.replace(/\b[ABC] \(([^)]*)\)/, (_, s: string) => s.toLowerCase())].filter(Boolean).join(", ");
+    const details = [state, options.replace(GRADE, (_, s: string) => s.toLowerCase())].filter(Boolean).join(", ");
     return {
       externalId: String(v.id), name: details ? `${title} (${details})` : title, brand: "",
       gtin: /^\d{8,14}$/.test(v.barcode ?? "") ? v.barcode : null, quantity: 1, unit: "piece",
