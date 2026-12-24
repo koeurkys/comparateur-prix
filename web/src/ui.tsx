@@ -3,7 +3,7 @@ import { Check, CircleHelp, Clock, ShieldCheck, TicketX, X } from "lucide-react"
 import { useEffect, useRef, type ReactNode } from "react";
 import { type Product, type Status } from "./api";
 import { ago, useFormat } from "./context";
-import { categoryTone, Picture, productPicture } from "./pictures";
+import { ProductPhoto } from "./photos";
 
 export const STATUS: Record<Status, { label: string; short: string; hint: string; icon: typeof Check }> = {
   verified: { label: "Prix vérifié", short: "Vérifié", hint: "Vu depuis 7 jours au plus, par une source fiable ou par plusieurs personnes.", icon: ShieldCheck },
@@ -19,8 +19,8 @@ export function Freshness({ price }: { price: Product["prices"][0] }) {
 
 export function ProductImage({ product, promo }: { product: Product; promo?: Product["prices"][0]["promo"] }) {
   return (
-    <div className={`product-image ${product.imageUrl ? "" : categoryTone(product.category)}`}>
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <Picture name={productPicture(product.name, product.category)} size={112} />}
+    <div className={`product-image${product.imageUrl ? " real" : ""}`}>
+      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <ProductPhoto name={product.name} category={product.category} />}
       {promo && <span className="promo-badge">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
     </div>
   );
