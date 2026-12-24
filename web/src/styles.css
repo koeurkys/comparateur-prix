@@ -26,7 +26,7 @@ a { color: var(--action); }
 .area select { background: transparent; border-color: #ffffff66; width: auto; } .area option { color: var(--ink); }
 .demo { background: var(--warn-bg); color: var(--warn); padding: 8px 16px; text-align: center; font-size: .9375rem; }
 main { max-width: 1120px; margin: auto; padding: 20px 16px 110px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
-section { display: grid; gap: 12px; align-content: start; min-width: 0; }
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
 .narrow { max-width: 560px; width: 100%; margin: 0 auto; display: grid; gap: 20px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
