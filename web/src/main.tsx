@@ -7,6 +7,7 @@ import { BriefcaseBusiness, House, ListChecks, MapPinned, Search, UserRound } fr
 import { Component, lazy, type ReactNode, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router";
+import { registerSW } from "virtual:pwa-register";
 import { ApiError } from "./api";
 import { AppProvider, useApp } from "./context";
 import { AccountPage } from "./pages/Account";
@@ -25,6 +26,9 @@ import { Empty, Loading } from "./ui";
 
 // La carte pèse lourd : elle n'est chargée que sur sa page.
 const StoresPage = lazy(() => import("./pages/Stores"));
+
+// Après une mise à jour, la page ouverte se recharge : l'ancienne demanderait des images qui n'existent plus.
+registerSW({ immediate: true });
 
 const client = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status >= 400 && err.status < 500) } },
