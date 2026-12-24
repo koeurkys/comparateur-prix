@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  Baby, BookOpen, BrickWall, BriefcaseBusiness, Calculator, Camera, Car, Check, ChefHat, ChevronRight, Droplets, Dumbbell, Flower2, Gem, Globe, GraduationCap, Hammer, HeartHandshake,
+  Baby, BookOpen, BrickWall, BriefcaseBusiness, Calculator, Camera, Car, Check, ChefHat, ChevronRight, Droplets, Dumbbell, ExternalLink, Flower2, Gem, Globe, GraduationCap, Hammer, HeartHandshake,
   KeyRound, Languages, Laptop, Map as MapIcon, Music, PaintRoller, PartyPopper, PawPrint, Plus, Ruler, Sailboat, Scissors, Search, SlidersHorizontal, Smartphone, Snowflake, Sparkles, SprayCan,
   TreePalm, TreeDeciduous, Truck, Waves, Wrench, Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Basis, type Offer, type ProviderResult, type Trade, type TradeFamily, type TradeResults } from "../api";
 import { ago, useApp, useFormat } from "../context";
@@ -124,7 +124,7 @@ export function TradePage() {
         <label>Prix maximum ({f.currencyLabel})<input inputMode="decimal" value={get("maxPrice")} onChange={(e) => set("maxPrice", e.target.value)} /></label>
         <button className="btn primary" onClick={() => setMore(false)}>Voir {providers.length} professionnel{providers.length > 1 ? "s" : ""}</button></div></Dialog>}
       <section aria-live="polite">
-        {total > 0 && <div className="result-head"><b>{providers.length} professionnel{providers.length > 1 ? "s" : ""}</b>
+        {total > 0 && <div className="result-head"><b>{providers.length} {providers.some((p) => p.url) ? "offre" : "professionnel"}{providers.length > 1 ? "s" : ""}</b>
           {active > 0 && <button className="btn small" onClick={() => setParams({}, { replace: true })}>Effacer les filtres</button>}</div>}
         {!providers.length ? total ? <Empty title="Aucune formule ne correspond"><p>Essayez avec moins de filtres.</p></Empty>
           : <Empty title="Pas encore de professionnel ici"><p>Vous exercez ce métier ? Présentez vos tarifs.</p><Link className="btn primary" to="/ma-fiche">Créer ma fiche</Link></Empty>
@@ -136,16 +136,22 @@ export function TradePage() {
   );
 }
 
+/** Une annonce d'Auximea s'ouvre là-bas, où l'on écrit à son auteur. */
+function ProviderLink({ provider: p, className, children }: { provider: ProviderResult; className?: string; children: ReactNode }) {
+  return p.url ? <a className={className} href={p.url} target="_blank" rel="noopener">{children}</a> : <Link className={className} to={`/pro/${p.id}`}>{children}</Link>;
+}
+
 function ProviderCard({ provider: p, trade, picked, onPick }: { provider: ProviderResult; trade: Trade; picked: boolean; onPick: () => void }) {
   return (
     <div className="product-card provider-card">
-      <Link to={`/pro/${p.id}`} className="product-row">
+      <ProviderLink provider={p} className="product-row">
         <div className={`product-image ${p.photoId ? "" : tradeTone(trade.familyId ?? trade.id)}`}>{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <Picture name={tradePicture(trade.icon)} size={112} />}</div>
         <div className="card-text"><ServicePrice price={p.price} outdated={p.tier === "outdated"} />
         <strong>{p.name}</strong>
-        <span className="muted">{p.matching} formule{p.matching > 1 ? "s" : ""}{p.address && `, ${p.address}`}</span>
+        {p.url ? <span className="muted">Annonce sur Auximea <ExternalLink size={14} aria-hidden />{p.address && `, ${p.address}`}</span>
+          : <span className="muted">{p.matching} formule{p.matching > 1 ? "s" : ""}{p.address && `, ${p.address}`}</span>}
         <span className="muted">Mis à jour {ago(p.confirmedAt)}</span></div>
-      </Link>
+      </ProviderLink>
       <button className="pick" aria-pressed={picked} aria-label={`Comparer ${p.name}`} title="Comparer" onClick={onPick}><span>{picked ? <Check size={20} /> : <Plus size={20} />}</span></button>
     </div>
   );
@@ -173,7 +179,7 @@ export function ComparePage() {
     <>
       <div className="section-head"><h1>Comparer</h1><Link to={`/services/${slug}?${back}`}>Retour aux résultats</Link></div>
       {!providers.length ? <Empty title="Rien à comparer"><Link className="btn" to={`/services/${slug}`}>Choisir des professionnels</Link></Empty> : <div className="scroll"><table className="compare" style={{ "--columns": providers.length } as React.CSSProperties}>
-        <thead><tr><th><span className="sr">Critère</span></th>{providers.map((p) => <th key={p.id}><Link to={`/pro/${p.id}`}>{p.name}</Link></th>)}</tr></thead>
+        <thead><tr><th><span className="sr">Critère</span></th>{providers.map((p) => <th key={p.id}><ProviderLink provider={p}>{p.name}{p.url && <> <ExternalLink size={14} aria-label="sur Auximea" /></>}</ProviderLink></th>)}</tr></thead>
         <tbody>
           <tr><th>Prix</th>{providers.map((p) => <td key={p.id} className={lowest !== null && p.tier === "comparable" && p.price!.amount === lowest ? "best-price" : ""}><ServicePrice price={p.price} outdated={p.tier === "outdated"} /></td>)}</tr>
           <tr><th>Lieu</th>{providers.map((p) => <td key={p.id}>{p.address || p.area}</td>)}</tr>
