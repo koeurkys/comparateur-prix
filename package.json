@@ -1,0 +1,27 @@
+{
+  "name": "comparateur-prix",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web && npm run build -w server",
+    "start": "npm run start -w server",
+    "migrate": "npm run migrate -w server",
+    "seed:demo": "npm run seed:demo -w server --",
+    "admin": "npm run admin -w server --",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2"
+  }
+}

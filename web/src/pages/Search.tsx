@@ -1,0 +1,91 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api, type Product, type Store } from "../api";
+import { useApp, useFormat } from "../context";
+import { Empty, ErrorText, Loading, ProductRow } from "../ui";
+
+const PAGE = 20;
+
+export function SearchPage() {
+  const { place, config, position, locate } = useApp();
+  const f = useFormat();
+  // Tous les filtres sont dans l'adresse : une recherche se partage et survit au bouton Retour.
+  const [params, setParams] = useSearchParams();
+  const get = (k: string) => params.get(k) ?? "";
+  const set = (patch: Record<string, string>) => setParams((old) => {
+    const next = new URLSearchParams(old);
+    if (!("page" in patch)) next.delete("page");
+    for (const [k, v] of Object.entries(patch)) v ? next.set(k, v) : next.delete(k);
+    return next;
+  }, { replace: true });
+
+  const [text, setText] = useState(get("q"));
+  const q = get("q");
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text.trim() === q) return;
+    const timer = setTimeout(() => set({ q: text.trim() }), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const page = Math.max(1, Number(get("page")) || 1);
+  const maxPrice = f.parseMoney(get("maxPrice"));
+  const query = {
+    ...place, q, category: get("category"), brand: get("brand"), storeId: get("storeId"), maxPrice: maxPrice && maxPrice > 0 ? maxPrice : undefined,
+    maxDistanceKm: position ? get("distance") : "", promoOnly: get("promoOnly"), sort: get("sort"), limit: PAGE, offset: (page - 1) * PAGE,
+  };
+  const results = useQuery({
+    queryKey: ["products", query], placeholderData: keepPreviousData,
+    queryFn: () => api<{ total: number; products: Product[] }>("/products", { query }),
+  });
+  const stores = useQuery({ queryKey: ["stores", { area: place.area }], queryFn: () => api<{ stores: Store[] }>("/stores", { query: { area: place.area } }) });
+  const [geoError, setGeoError] = useState<Error | null>(null);
+  const active = ["category", "brand", "storeId", "maxPrice", "distance", "promoOnly"].filter((k) => get(k)).length;
+
+  return (
+    <>
+      <h1 className="sr">Recherche de produits</h1>
+      <div className="search" role="search">
+        <Search size={22} aria-hidden />
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Produit, marque ou code-barres" aria-label="Produit, marque ou code-barres" />
+      </div>
+      <div className="search-layout">
+        <details className="filters" open={window.innerWidth >= 900 || undefined}>
+          <summary><SlidersHorizontal size={18} aria-hidden />Filtres{active > 0 && ` (${active})`}</summary>
+          <div className="filter-fields">
+            <label>Rayon<select value={get("category")} onChange={(e) => set({ category: e.target.value })}><option value="">Tous</option>{config.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>
+            <label>Marque<select value={get("brand")} onChange={(e) => set({ brand: e.target.value })}><option value="">Toutes</option>{config.brands.map((b) => <option key={b}>{b}</option>)}</select></label>
+            <label>Magasin<select value={get("storeId")} onChange={(e) => set({ storeId: e.target.value })}><option value="">Tous</option>{stores.data?.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label>Prix maximum ({f.currencyLabel})<input inputMode="decimal" value={get("maxPrice")} onChange={(e) => set({ maxPrice: e.target.value })} /></label>
+            {position
+              ? <label>Distance<select value={get("distance")} onChange={(e) => set({ distance: e.target.value })}><option value="">Toutes</option>{[2, 5, 10, 25].map((d) => <option key={d} value={d}>Moins de {d} km</option>)}</select></label>
+              : <button className="btn" onClick={() => locate().then(() => setGeoError(null), setGeoError)}>Filtrer par distance</button>}
+            <ErrorText error={geoError} />
+            <label className="check"><input type="checkbox" checked={get("promoOnly") === "true"} onChange={(e) => set({ promoOnly: e.target.checked ? "true" : "" })} />Promotion au meilleur prix</label>
+            {active > 0 && <button className="btn" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Effacer les filtres</button>}
+          </div>
+        </details>
+        <section aria-live="polite">
+          <div className="result-head">
+            <span>{results.data && `${results.data.total} produit${results.data.total > 1 ? "s" : ""}`}</span>
+            <label className="inline">Trier par<select value={get("sort")} onChange={(e) => set({ sort: e.target.value })}>
+              <option value="">Pertinence</option><option value="price">Prix</option><option value="unit_price">Prix au kg, L ou pièce</option><option value="discount">Promotion</option></select></label>
+          </div>
+          {results.isPending ? <Loading /> : results.error ? <ErrorText error={results.error} />
+            : results.data.products.length ? <div className="rows" data-stale={results.isPlaceholderData || undefined}>{results.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>
+            : <Empty title="Aucun produit trouvé"><p>{active ? "Essayez avec moins de filtres." : "Vérifiez l'orthographe, ou ajoutez ce produit pour que chacun puisse comparer son prix."}</p>
+                <Link className="btn primary" to={`/produit/nouveau?nom=${encodeURIComponent(q)}`}>Ajouter un produit</Link></Empty>}
+          {results.data && results.data.total > PAGE && (
+            <nav className="pager" aria-label="Pages de résultats">
+              <button className="btn" disabled={page === 1} onClick={() => set({ page: String(page - 1) })}>Précédent</button>
+              <span>Page {page} sur {Math.ceil(results.data.total / PAGE)}</span>
+              <button className="btn" disabled={page * PAGE >= results.data.total} onClick={() => set({ page: String(page + 1) })}>Suivant</button>
+            </nav>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
