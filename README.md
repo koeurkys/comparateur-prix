@@ -48,6 +48,8 @@ La base de test se crée une fois : `docker compose exec db createdb -U prix pri
 
 La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
 
+Les prix d'Ecash et d'Adopt sont lus sur leurs sites, sans IA : une page toutes les deux secondes, chacune une fois par jour, en suivant leur `robots.txt`. `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`. La collecte avance seulement quand le service est éveillé, et reprend où elle s'était arrêtée.
+
 L'offre gratuite de Render met le service en veille : la première visite peut prendre environ une minute.
 
 ## Organisation du code
@@ -55,6 +57,7 @@ L'offre gratuite de Render met le service en veille : la première visite peut p
 ```
 server/migrations   structure de la base
 server/src/prices   contrôle des prix (ingest.ts) et statut d'un prix (freshness.ts)
+server/src/collect  lecture des prix sur les sites de magasins (sites.ts : un site par entrée)
 server/src/basket.ts  calcul du panier, sans accès à la base
 server/src/catalog.ts recherche et comparaison
 server/src/app.ts   routes de l'API
@@ -64,7 +67,7 @@ web/src/pages       écrans
 
 ## Règles à respecter
 
-1. **Tout prix passe par `submitPrice`.** Rien d'autre n'écrit dans `price_observations` ou `current_prices`.
+1. **Tout prix passe par `submitPrice`.** Rien d'autre que `prices/ingest.ts` n'écrit dans `price_observations` ou `current_prices`.
 2. **Un vieux prix n'est jamais présenté comme actuel.** `effectivePrice` décide du statut à chaque lecture : vérifié (7 jours), récent (14 jours), non vérifié, promotion expirée.
 3. **Un prix estimé est toujours signalé** et n'entre jamais dans l'historique.
 4. **Une source sans autorisation reste bloquée** (`sources.authorized`). La Météo des prix de la DGAE l'est tant que son accord écrit n'est pas obtenu : ses [mentions légales](https://www.service-public.pf/dgae/mentions-legales/) réservent l'extraction.

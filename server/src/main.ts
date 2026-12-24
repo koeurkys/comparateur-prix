@@ -1,5 +1,7 @@
 import { buildApp } from "./app.js";
 import { removeDemo, seedDemo, seedDemoServices } from "./cli/seed-demo.js";
+import { startCollecting } from "./collect/run.js";
+import { SITES } from "./collect/sites.js";
 import { createPool, migrate } from "./db.js";
 
 const db = createPool();
@@ -13,8 +15,12 @@ if (process.env.DEMO_DATA === "false" && demo) await removeDemo(db);
 const app = await buildApp(db, { logger: true });
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: "0.0.0.0" });
 
+// Les sites de magasins ne sont lus qu'en production : un poste de développement ne doit pas les solliciter.
+const stopCollecting = process.env.NODE_ENV === "production" && process.env.COLLECT_PRICES !== "false" ? startCollecting(db, SITES, app.log) : null;
+
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, async () => {
+    await stopCollecting?.();
     await app.close();
     await db.end();
     process.exit(0);

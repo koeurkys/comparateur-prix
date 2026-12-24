@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getProduct } from "../src/catalog.js";
+import { robotsRules } from "../src/collect/robots.js";
+import { collectSite } from "../src/collect/run.js";
+import { packSize, SITES } from "../src/collect/sites.js";
+import { createPool, type Db, migrate } from "../src/db.js";
+
+const [ecash, adopt] = SITES as [typeof SITES[0], typeof SITES[0]];
+
+const ecashPage = (product: object, currency = "XPF") => `<html><script>Shopify.currency = {"active":"${currency}","rate":"1.0"};</script>
+<script id="shopify-features" type="application/json">{"a":1}</script>
+<script type="application/json" id="ProductJson-product-template">${JSON.stringify({ type: "", description: "", compare_at_price: null, ...product })}</script></html>`;
+const variant = (id: number, title: string, price: number, over = {}) => ({ id, title, price: price * 100, compare_at_price: null, available: true, barcode: null, ...over });
+const adoptPage = (o: { name?: string; sku?: string; price?: string; list?: string; stock?: string; currency?: string }) => `<script type="application/ld+json" class="yoast">${JSON.stringify({ "@graph": [{ "@type": "WebPage" }, {
+  "@type": "Product", name: o.name ?? "Coco lada Eau de parfum 30ml", sku: o.sku ?? "3701429800093", offers: [{ "@type": "Offer", availability: `https://schema.org/${o.stock ?? "InStock"}`,
+    priceSpecification: [{ price: o.price ?? "2090", priceCurrency: o.currency ?? "XPF", valueAddedTaxIncluded: true },
+      ...(o.list ? [{ price: o.list, priceCurrency: "XPF", valueAddedTaxIncluded: true, priceType: "https://schema.org/ListPrice" }] : [])] }] }] })}</script>`;
+
+describe("robots.txt", () => {
+  it("suit la règle la plus précise et les jokers", () => {
+    const can = robotsRules("User-agent: *\nDisallow: /admin\nAllow: /admin/aide # commentaire\nDisallow: /*?add-to-cart=\nDisallow: /*.pdf$\n\nUser-agent: autre\nDisallow: /", "bot");
+    expect(["/", "/admin", "/admin/aide", "/p?add-to-cart=3", "/a.pdf", "/a.pdf?x"].map(can)).toEqual([true, false, true, false, false, true]);
+  });
+  it("applique le groupe qui nous nomme, et accepte une règle vide", () => {
+    expect(robotsRules("User-agent: *\nDisallow:\n\nUser-agent: a\nUser-agent: Bot\nDisallow: /x", "bot")("/x")).toBe(false);
+    expect(robotsRules("User-agent: *\nDisallow:", "bot")("/x")).toBe(true);
+  });
+});
+
+describe("lecture des pages", () => {
+  it("sépare les déclinaisons d'Ecash et signale l'occasion", () => {
+    const items = ecash.parse(ecashPage({ title: "Apple iPad 8", variants: [
+      variant(1, "A (Excellent état) / 32 Go / Gris sidéral", 49_990, { available: false }), variant(2, "A (Excellent état) / 32 Go + Cellular / Gris sidéral", 54_990, { compare_at_price: 7_499_000 })] }));
+    expect(items).toMatchObject([
+      { externalId: "1", amount: null },
+      { externalId: "2", name: "Apple iPad 8 (occasion, excellent état, 32 Go + Cellular, Gris sidéral)", amount: 54_990, regularAmount: null, quantity: 1, unit: "piece" }]);
+  });
+  it("précise l'état quand la boutique le donne ailleurs, ou ne le donne pas", () => {
+    const name = (title: string, description = "", option = "Default Title") => ecash.parse(ecashPage({ title, description, variants: [variant(1, option, 100)] }))[0]!.name;
+    expect(name("FIFA 23 PS5", "<p>Jeu d'occasion</p>")).toBe("FIFA 23 PS5 (occasion)");
+    expect(name("GOD OF WAR PS4")).toBe("GOD OF WAR PS4 (état non précisé)");
+    expect(name("Samsung Galaxy S23", "", "128 Go / Noir / Produit neuf")).toBe("Samsung Galaxy S23 (128 Go, Noir, Produit neuf)");
+    expect(name("Pèse-bagages")).toBe("Pèse-bagages");
+  });
+  it("écarte les réparations et refuse une autre devise ou une page inconnue", () => {
+    expect(ecash.parse(ecashPage({ title: "Remplacer son écran d'iPhone", variants: [variant(1, "iPhone 7", 11_990)] }))).toEqual([]);
+    expect(() => ecash.parse(ecashPage({ title: "X", variants: [variant(1, "Y", 10)] }, "EUR"))).toThrow();
+    expect(() => ecash.parse("<html></html>")).toThrow();
+    expect(() => adopt.parse("<html></html>")).toThrow();
+  });
+  it("lit le prix, la promotion et la contenance d'Adopt", () => {
+    expect(adopt.parse(adoptPage({ name: "Rose &amp; musc 30 ml", price: "1590", list: "2090" }))).toEqual([
+      { externalId: "3701429800093", name: "Rose & musc 30 ml", brand: "Adopt", gtin: "3701429800093", quantity: 30, unit: "ml", amount: 1590, regularAmount: 2090 }]);
+    expect(adopt.parse(adoptPage({ stock: "OutOfStock" }))[0]!.amount).toBeNull();
+    expect(() => adopt.parse(adoptPage({ currency: "EUR" }))).toThrow();
+    expect(() => adopt.parse(adoptPage({ price: "12.5" }))).toThrow();
+  });
+  it("sépare les teintes d'un même article Adopt", () => {
+    const shade = (sku: string, price: string) => ({ "@type": "Product", name: `Fard - ${sku.slice(-2)}`, sku, offers: { "@type": "Offer", priceSpecification: [{ price, priceCurrency: "XPF", valueAddedTaxIncluded: true }] } });
+    const html = `<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "ProductGroup", sku: "1", hasVariant: [shade("3701429841140", "1160"), shade("3701429841157", "1260")] }] })}</script>`;
+    expect(adopt.parse(html)).toMatchObject([{ gtin: "3701429841140", amount: 1160 }, { gtin: "3701429841157", amount: 1260 }]);
+  });
+  it("compte un coffret à la pièce", () => {
+    expect(packSize("Lait 1,5 L")).toEqual({ quantity: 1500, unit: "ml" });
+    expect(packSize("Coffret eau de parfum 30 ml")).toEqual({ quantity: 1, unit: "piece" });
+    expect(packSize("Parfum 30 ml + gel 250 ml")).toEqual({ quantity: 1, unit: "piece" });
+    expect(packSize("Pinceau 102")).toEqual({ quantity: 1, unit: "piece" });
+  });
+});
+
+describe("collecte", () => {
+  let db: Db, pages: Record<string, string | number>, visited: string[];
+  const base = "https://www.adopt.pf", page = (n: number) => `${base}/product/p${n}/`;
+  const fake = (async (input: string) => {
+    visited.push(input);
+    const body = pages[input] ?? 404;
+    return typeof body === "number" ? new Response("", { status: body }) : new Response(body);
+  }) as unknown as typeof fetch;
+  const run = () => collectSite(db, adopt, { fetch: fake, delayMs: 0 });
+  const list = (...ns: number[]) => ns.map((n) => `<loc>${page(n)}</loc>`).join("");
+  const prices = async () => (await db.query("SELECT p.name, cp.amount, cp.regular_amount FROM current_prices cp JOIN products p ON p.id = cp.product_id ORDER BY p.name")).rows;
+  const tomorrow = () => db.query(`UPDATE collected_pages SET checked_at = checked_at - interval '25 hours'`)
+    .then(() => db.query("UPDATE current_prices SET last_verified_at = last_verified_at - interval '25 hours'"))
+    .then(() => db.query("UPDATE price_observations SET observed_at = observed_at - interval '25 hours'"));
+
+  beforeAll(async () => { db = createPool(process.env.TEST_DATABASE_URL ?? "postgres://prix:prix@localhost:5432/prix_test"); });
+  afterAll(() => db.end());
+  beforeEach(async () => {
+    await db.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+    await migrate(db);
+    visited = [];
+    pages = {
+      [`${base}/robots.txt`]: "User-agent: *\nDisallow: /product/p9/",
+      [`${base}/sitemap_index.xml`]: `<loc>${base}/product-sitemap.xml</loc><loc>${base}/page-sitemap.xml</loc>`,
+      [`${base}/product-sitemap.xml`]: `${list(1, 2, 9)}<loc>https://ailleurs.pf/product/p3/</loc>`,
+      [page(1)]: adoptPage({ name: "Un 30 ml", sku: "3700000000011", price: "1500", list: "2000" }), [page(2)]: adoptPage({ name: "Deux 30 ml", sku: "3700000000028" }),
+    };
+  });
+
+  it("enregistre les prix avec leur source et leur lien, puis se repose jusqu'au lendemain", async () => {
+    expect(await run()).toMatchObject({ read: 2, prices: 2, failures: [] });
+    expect(visited).not.toContain(page(9));
+    expect(visited.every((u) => u.startsWith(base))).toBe(true);
+    expect(await prices()).toEqual([{ name: "Deux 30 ml", amount: 2090, regular_amount: null }, { name: "Un 30 ml", amount: 1500, regular_amount: 2000 }]);
+    const id = (await db.query("SELECT id FROM products WHERE name = 'Un 30 ml'")).rows[0].id;
+    expect((await getProduct(db, id, null)).prices[0]).toMatchObject({ status: "verified", source: "Site adopt.pf", url: page(1) });
+    visited = [];
+    expect(await run()).toBeNull();
+    expect(visited).toEqual([]);
+  });
+  it("confirme un prix inchangé sans gonfler l'historique et suit un changement", async () => {
+    await run();
+    await tomorrow();
+    pages[page(2)] = adoptPage({ name: "Deux 30 ml", sku: "3700000000028", price: "2290" });
+    await run();
+    expect((await prices()).map((p) => p.amount)).toEqual([2290, 1500]);
+    expect((await db.query("SELECT count(*)::int AS n FROM price_observations")).rows[0].n).toBe(3);
+    expect((await db.query("SELECT bool_and(last_verified_at > now() - interval '1 minute') AS fresh FROM current_prices")).rows[0].fresh).toBe(true);
+  });
+  it("retire le prix d'un article épuisé ou disparu, sans toucher à l'historique", async () => {
+    await run();
+    await tomorrow();
+    pages[page(1)] = adoptPage({ name: "Un 30 ml", sku: "3700000000011", stock: "OutOfStock" });
+    pages[page(2)] = 404;
+    expect(await run()).toMatchObject({ withdrawn: 2 });
+    expect(await prices()).toEqual([]);
+    expect((await db.query("SELECT count(*)::int AS n FROM price_observations")).rows[0].n).toBe(2);
+  });
+  it("s'arrête quand le site le demande et reprend sans relire le reste", async () => {
+    pages[page(2)] = 429;
+    pages[`${base}/product-sitemap.xml`] = list(1, 2, 4);
+    pages[page(4)] = adoptPage({ name: "Quatre", sku: "3700000000042" });
+    expect(await run()).toMatchObject({ read: 1, failures: [expect.stringContaining("429")] });
+    expect(visited).not.toContain(page(4));
+    pages[page(2)] = adoptPage({ name: "Deux 30 ml", sku: "3700000000028" });
+    visited = [];
+    expect(await run()).toMatchObject({ read: 2, failures: [] });
+    expect(visited).not.toContain(page(1));
+  });
+  it("ne visite rien sans robots.txt lisible, ni quand la source est coupée", async () => {
+    pages[`${base}/robots.txt`] = 500;
+    await expect(run()).rejects.toThrow("500");
+    expect(visited).toEqual([`${base}/robots.txt`]);
+    await db.query("UPDATE sources SET authorized = false WHERE code = 'site-adopt'");
+    visited = [];
+    expect(await run()).toBeNull();
+    expect(visited).toEqual([]);
+  });
+  it("ne redemande pas avant le lendemain une page illisible", async () => {
+    pages[page(2)] = "<html></html>";
+    expect(await run()).toMatchObject({ read: 1, failures: [expect.stringContaining("Fiche produit introuvable")] });
+    expect(await run()).toBeNull();
+  });
+  it("garde les prix connus si le plan du site est presque vide", async () => {
+    await run();
+    await tomorrow();
+    pages[`${base}/product-sitemap.xml`] = "";
+    await expect(run()).rejects.toThrow("Plan du site incomplet");
+    expect(await prices()).toHaveLength(2);
+  });
+  it("ne soumet pas chaque jour un prix douteux déjà en attente", async () => {
+    await run();
+    pages[page(2)] = adoptPage({ name: "Deux 30 ml", sku: "3700000000028", price: "20900" });
+    for (let day = 0; day < 2; day++) { await tomorrow(); await run(); }
+    expect((await db.query("SELECT count(*)::int AS n FROM price_observations WHERE status = 'quarantined'")).rows[0].n).toBe(1);
+    expect((await prices())[0]!.amount).toBe(2090);
+  });
+});
