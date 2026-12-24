@@ -45,7 +45,7 @@ function Shell() {
   return (
     <>
       <a className="skip" href="#contenu">Aller au contenu</a>
-      <header className={`top${pathname === "/" ? " home" : ""}`}>
+      <header className="top">
         <div className="top-inner">
           <Link to="/" className="brand">Comparateur de prix</Link>
           <SearchBox />

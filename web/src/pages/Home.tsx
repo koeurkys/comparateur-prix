@@ -3,12 +3,12 @@ import { ChevronRight, MapPinned, ScanBarcode } from "lucide-react";
 import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp, useFormat } from "../context";
-import { categoryPicture, categoryTone, Picture, productPicture, tradePicture, tradeTone } from "../pictures";
+import { categoryPicture, categoryTone, Picture, productPicture } from "../pictures";
 import { ProductRow } from "../ProductCard";
 import { SearchBox } from "../SearchBox";
 import { ErrorText, Loading } from "../ui";
 import { percent, SellerRanking, useSellers } from "./Sellers";
-import { popularTrades, useTrades } from "./Services";
+import { popularTrades, TradeTile, useTrades } from "./Services";
 
 const SMALL_PRICE = 500;
 
@@ -52,7 +52,7 @@ export function HomePage() {
       <Shelf title="Promotions du moment" to="/recherche?promoOnly=true&sort=discount" query={offers} />
       <section>
         <div className="section-head"><h2>Trouver un professionnel</h2><Link to="/services">Tout voir</Link></div>
-        <div className="rail">{trades.slice(0, 12).map((t) => <Link key={t.id} className={`trade-tile ${tradeTone(t.id)}`} to={`/services/${t.slug}`}>{t.name}<Picture name={tradePicture(t.icon)} size={76} /></Link>)}</div>
+        <div className="rail">{trades.slice(0, 12).map((t) => <TradeTile key={t.id} trade={t} />)}</div>
       </section>
       <Shelf title={`À moins de ${f.money(SMALL_PRICE)}`} to={`/recherche?maxPrice=${f.editMoney(SMALL_PRICE)}&sort=price`} query={small} />
       {ranked.length > 1 && <section className="winner">

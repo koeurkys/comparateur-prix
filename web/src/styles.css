@@ -9,8 +9,8 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 Inter, system-ui, sans-serif; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1 { font-size: 1.75rem; line-height: 1.22; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
-h2 { font-size: 1.1875rem; line-height: 1.35; font-weight: 700; }
+h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 800; letter-spacing: -.02em; }
 h3 { font-size: 1rem; font-weight: 600; }
 strong, b { font-weight: 700; }
 a { color: var(--action); }
@@ -130,6 +130,9 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
 .shelf .product-card { width: 172px; }
 .section-head h2 { font-size: 1.375rem; font-weight: 800; letter-spacing: -.02em; }
 .trade-tile { position: relative; width: 148px; height: 128px; overflow: hidden; border-radius: var(--card); background: var(--tone); color: var(--ink); padding: 14px; font-weight: 700; line-height: 1.25; text-decoration: none; transition: transform .15s; }
+.trade-tile small { display: block; font-weight: 500; font-size: .875rem; }
+.trade-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.trade-grid .trade-tile { width: auto; }
 .trade-tile:hover { transform: translateY(-3px); }
 .trade-tile .picture { position: absolute; right: -4px; bottom: -6px; }
 .winner { background: linear-gradient(120deg, #fff3c4, #ffe9d6); border-radius: 24px; padding: 18px; display: grid; gap: 14px; }
@@ -142,11 +145,11 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
   .shelf { gap: 16px; } .shelf .product-card { width: 206px; }
 }
 @media (max-width: 759px) {
-  .top.home { background: var(--action); }
-  .top.home .brand, .top.home .area { color: #fff; }
-  .top.home .area select { color: var(--ink); border-color: transparent; }
+  .top { background: var(--action); }
+  .top .brand, .top .area { color: #fff; }
+  .top .area select { color: var(--ink); border-color: transparent; }
   main > .hero { background: var(--action); margin: -16px -20px 0; padding: 4px 20px 20px; border-radius: 0 0 26px 26px; }
-  .top.home + .demo { background: var(--action); color: #fff; padding: 0 20px 8px; text-align: left; }
+  .demo { background: var(--action); color: #fff; padding: 0 20px 8px; text-align: left; }
   .hero .search { background: #fff; border-color: #fff; }
 }
 
@@ -214,7 +217,8 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
 .ranking { counter-reset: rang; }
 .ranking li { counter-increment: rang; align-items: center; }
 .ranking li::before { content: counter(rang); flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--action); font-weight: 700; }
-.ranking li:first-child::before { background: var(--action); color: #fff; }
+.ranking li:first-child::before { background: var(--sun); color: #3a1c00; }
+.offers.ranking > li:first-child { background: #fff8dc; }
 .ranking li > div:first-child { flex: 1; }
 .links { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .links a { font-size: .9375rem; font-weight: 600; text-decoration: none; padding: 6px 0; }
@@ -224,8 +228,7 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
 .menu .value + .chevron { margin-left: 0; }
 
 /* Services */
-.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
-.tiles .pill { white-space: normal; }
+.banner-image { aspect-ratio: auto; height: 160px; }
 .provider-card { position: relative; min-width: 0; }
 .provider-card .product-image img, .gallery img { object-fit: cover; mix-blend-mode: normal; }
 .pick { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; padding: 5px; border: 0; background: none; cursor: pointer; }

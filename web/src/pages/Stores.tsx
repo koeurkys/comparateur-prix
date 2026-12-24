@@ -55,7 +55,7 @@ function StoreMap({ stores, position, selected, onSelect }: { stores: Store[]; p
       L.marker([s.lat!, s.lng!], { title: s.name, alt: s.name, icon: L.divIcon({ className: `pin${s.id === selected ? " on" : ""}`, iconSize: [26, 26] }) })
         .bindTooltip(label).on("click", () => onSelect(s.id)).addTo(layer.current);
     }
-    if (position) L.circleMarker([position.lat, position.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#0e535c", fillOpacity: 1 }).bindTooltip("Vous êtes ici").addTo(layer.current);
+    if (position) L.circleMarker([position.lat, position.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#00707a", fillOpacity: 1 }).bindTooltip("Vous êtes ici").addTo(layer.current);
     const points = [...located.map((s) => [s.lat!, s.lng!] as [number, number]), ...(position ? [[position.lat, position.lng] as [number, number]] : [])];
     const key = JSON.stringify(points);
     if (points.length && fitted.current !== key) { map.current?.fitBounds(points, { padding: [36, 36], maxZoom: 14 }); fitted.current = key; }
