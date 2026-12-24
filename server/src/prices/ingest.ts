@@ -30,6 +30,8 @@ export interface SubmissionResult {
 const QUARANTINE_RATIO = 3;
 /** Au-delà de celui-ci, il est accepté avec une confiance réduite. */
 const SUSPICIOUS_RATIO = 1.6;
+/** Une promotion annoncée à ce point sous le prix normal attend aussi une vérification. */
+const PROMO_QUARANTINE_RATIO = 5;
 const CONFIRMATION_BONUS = 20;
 const DAY = 86_400_000;
 
@@ -39,6 +41,14 @@ export function assessAmount(amount: number, reference: number | null) {
   if (ratio >= QUARANTINE_RATIO) return { quarantine: true, penalty: 40, reason: "Prix très éloigné des prix déjà connus." };
   if (ratio >= SUSPICIOUS_RATIO) return { quarantine: false, penalty: 15, reason: "Écart important avec les prix déjà connus." };
   return { quarantine: false, penalty: 0, reason: null };
+}
+
+/** Une promotion se juge sur son prix normal : une forte remise n'est pas une erreur de saisie, sauf si elle est démesurée. */
+export function assessPrice(amount: number, promoRegular: number | null, reference: number | null) {
+  if (promoRegular === null) return assessAmount(amount, reference);
+  if (Math.max(promoRegular, reference ?? 0) / amount >= PROMO_QUARANTINE_RATIO)
+    return { quarantine: true, penalty: 40, reason: "Remise inhabituelle." };
+  return assessAmount(promoRegular, reference);
 }
 
 export async function submitPrice(db: Db, s: PriceSubmission): Promise<SubmissionResult> {
@@ -77,11 +87,10 @@ export async function submitPrice(db: Db, s: PriceSubmission): Promise<Submissio
     if (repeat) return { outcome: "confirmed", observationId: repeat.id, confidence: repeat.confidence, reason: null };
     const other = twins.find((t) => !own.includes(t));
 
-    // Une promotion se juge sur son prix normal : une forte remise n'est pas une erreur de saisie.
-    const reference = await referenceAmount(tx, s.productId, s.storeId);
+    const reference = await referenceAmount(tx, s.productId, s.storeId, contributor);
     const check = trusted
       ? { quarantine: false, penalty: 0, reason: null }
-      : assessAmount(isPromo && s.regularAmount ? s.regularAmount : s.amount, reference);
+      : assessPrice(s.amount, isPromo ? (s.regularAmount ?? null) : null, reference);
     let confidence = source.base_confidence - check.penalty;
     // Une personne déjà comptée ne peut pas faire monter la confiance en répétant son relevé.
     if (own.length) confidence = Math.max(confidence, own[0].confidence);
@@ -106,8 +115,19 @@ export async function submitPrice(db: Db, s: PriceSubmission): Promise<Submissio
   });
 }
 
-/** Référence : dernier prix normal connu dans ce magasin, sinon médiane des autres. */
-async function referenceAmount(tx: PoolClient, productId: number, storeId: number): Promise<number | null> {
+/**
+ * Référence : dernier prix normal connu dans ce magasin, sinon médiane des autres.
+ * Les relevés de la personne elle-même ne comptent que s'il n'y a rien d'autre ou si l'équipe les a acceptés :
+ * sinon elle pourrait amener un prix n'importe où par petites étapes.
+ */
+async function referenceAmount(tx: PoolClient, productId: number, storeId: number, contributor: string | null): Promise<number | null> {
+  const independent = contributor === null ? [] : (await tx.query<{ store_id: number; amount: number }>(
+    `SELECT DISTINCT ON (store_id) store_id, COALESCE(regular_amount, amount) AS amount FROM price_observations
+     WHERE product_id = $1 AND status = 'accepted' AND (contributed_by IS DISTINCT FROM $2 OR reviewed_by IS NOT NULL)
+     ORDER BY store_id, observed_at DESC, id DESC`,
+    [productId, contributor],
+  )).rows;
+  if (independent.length) return independent.find((r) => r.store_id === storeId)?.amount ?? median(independent.map((r) => r.amount));
   const { rows } = await tx.query<{ store_id: number; amount: number }>(
     "SELECT store_id, COALESCE(regular_amount, amount) AS amount FROM current_prices WHERE product_id = $1",
     [productId],
@@ -131,6 +151,28 @@ async function publish(tx: PoolClient, observationId: number) {
      WHERE excluded.last_verified_at >= current_prices.last_verified_at`,
     [observationId],
   );
+}
+
+/**
+ * Une source revoit son propre prix, inchangé : on repousse seulement sa date de vérification.
+ * Au bout de 7 jours, renvoie false pour qu'un nouveau relevé marque l'historique.
+ */
+export async function confirmPrice(db: Db, s: PriceSubmission): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE current_prices cp SET last_verified_at = $6
+     FROM sources src, price_observations o
+     WHERE cp.product_id = $1 AND cp.store_id = $2 AND src.id = cp.source_id AND src.code = $3 AND src.authorized
+       AND o.id = cp.observation_id AND o.observed_at > $6::timestamptz - interval '7 days'
+       AND cp.amount = $4 AND cp.regular_amount IS NOT DISTINCT FROM $5 AND cp.is_promo = $7 AND cp.last_verified_at <= $6`,
+    [s.productId, s.storeId, s.source, s.amount, s.regularAmount ?? null, s.observedAt, s.isPromo ?? false],
+  );
+  return !!rowCount;
+}
+
+/** L'article n'est plus en vente : la source retire son prix courant, l'historique reste. */
+export async function withdrawPrice(db: Db, productId: number, storeId: number, sourceId: number): Promise<number> {
+  const { rowCount } = await db.query("DELETE FROM current_prices WHERE product_id = $1 AND store_id = $2 AND source_id = $3", [productId, storeId, sourceId]);
+  return rowCount ?? 0;
 }
 
 export async function reviewPrice(db: Db, observationId: number, accept: boolean, reviewer: string) {

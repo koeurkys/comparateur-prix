@@ -22,7 +22,7 @@ const SELECT_TRADE = `SELECT t.id, t.slug, t.name, coalesce(t.icon, f.icon) AS i
 const SELECT_OFFER = `SELECT id, provider_id AS "providerId", trade_id AS "tradeId", name, description, basis, amount, is_minimum AS "isMinimum",
   duration_minutes AS "durationMinutes", attributes, confirmed_at AS "confirmedAt", (SELECT s.name FROM sources s WHERE s.id = source_id) AS source FROM offers`;
 
-export function registerServices(app: FastifyInstance, db: Db, cache: Cache, limits: { strict: RouteShorthandOptions; writes: RouteShorthandOptions }) {
+export function registerServices(app: FastifyInstance, db: Db, cache: Cache, limits: Record<"strict" | "writes" | "images", RouteShorthandOptions>) {
   const slugify = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
   const criteriaOf = async (trade: Trade): Promise<Criterion[]> => (await db.query(
     "SELECT id, name, kind, options FROM trade_criteria WHERE trade_id = $1 OR trade_id = $2 ORDER BY trade_id = $1 DESC, position, id", [trade.id, trade.familyId])).rows;
@@ -162,7 +162,10 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
     return { ok: true };
   });
   app.delete("/api/providers/:id", async (req) => {
-    await db.query("DELETE FROM providers WHERE id = $1", [await editable(req, param(req))]);
+    const providerId = await editable(req, param(req));
+    // Sinon il suffirait de supprimer une fiche masquée puis de la recréer pour qu'elle redevienne visible.
+    const { rowCount } = await db.query("DELETE FROM providers WHERE id = $1 AND (NOT hidden OR $2)", [providerId, req.user?.role === "admin"]);
+    if (!rowCount) throw new AppError(403, "Cette fiche a été masquée par l'équipe. Elle ne peut pas être supprimée.");
     cache.clear();
     return { ok: true };
   });
@@ -256,7 +259,7 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
     if (!parsed.success) throw notFound("Photo");
     return parsed.data;
   };
-  app.get("/api/photos/:id", async (req, reply) => {
+  app.get("/api/photos/:id", limits.images, async (req, reply) => {
     const row = (await db.query(
       `SELECT ph.type, ph.content, p.hidden, p.owner_id FROM photos ph JOIN providers p ON p.id = ph.provider_id WHERE ph.id = $1`, [photoId(req)])).rows[0];
     if (!row || (row.hidden && row.owner_id !== req.user?.id && req.user?.role !== "admin")) throw notFound("Photo");
