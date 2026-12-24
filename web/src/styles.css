@@ -78,7 +78,7 @@ input::placeholder { color: #61777b; }
 
 .search-layout { display: grid; gap: 20px; } .filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); align-self: start; } .filters summary { display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-weight: 600; cursor: pointer; } .filter-fields { display: grid; gap: 12px; padding: 0 14px 14px; }
 @media (min-width: 900px) { .search-layout { grid-template-columns: 260px minmax(0, 1fr); } } @media (min-width: 560px) and (max-width: 899px) { .filter-fields { grid-template-columns: 1fr 1fr; align-items: end; } }
-.result-head .inline { flex-wrap: nowrap; } .result-head > span { white-space: nowrap; } .result-head select { min-width: 0; }
+.result-head .inline { flex-wrap: nowrap; min-width: 0; } .result-head > span { white-space: nowrap; } .result-head select { min-width: 0; }
 .result-head, .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 .product-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; } .product-title { display: grid; gap: 10px; } .best { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; }
