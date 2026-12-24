@@ -14,5 +14,7 @@ services:
       - { key: DATABASE_URL, sync: false }
       # Render place trois relais devant le service : au-dessous de 3, tous les visiteurs partagent les limites d'essais.
       - { key: TRUSTED_PROXIES, value: "3" }
+      # Annonces d'Auximea à montrer : identifiants de membres ou "all" (voir README). À saisir dans Render.
+      - { key: AUXIMEA_MEMBERS, sync: false }
       # "true" charge les magasins et prix fictifs, "false" les retire au démarrage suivant.
       - { key: DEMO_DATA, value: "true" }

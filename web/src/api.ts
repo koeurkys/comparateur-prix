@@ -34,6 +34,8 @@ export interface Offer {
 }
 export interface ProviderResult {
   id: number; name: string; area: string; address: string; photoId: string | null; matching: number; offers: Offer[]; confirmedAt: string;
+  /** Adresse de l'annonce quand elle vient d'Auximea : elle n'a alors pas de fiche ici. */
+  url: string | null;
   price: { amount: number; basis: Basis; minimum: boolean } | null; tier: "comparable" | "other_basis" | "outdated" | "quote";
 }
 export interface TradeResults { trade: Trade; criteria: Criterion[]; bases: Basis[]; total: number; providers: ProviderResult[] }

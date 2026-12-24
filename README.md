@@ -46,6 +46,8 @@ La base de test se crée une fois : `docker compose exec db createdb -U prix pri
 2. Créez le Blueprint et collez cette adresse dans `DATABASE_URL`, directement dans Render. Elle contient un mot de passe : ne l'écrivez jamais dans le dépôt.
 3. Créez votre compte dans l'application, puis donnez-lui les droits de l'équipe dans l'éditeur SQL de la base : `UPDATE users SET role = 'admin' WHERE lower(email) = lower('adresse@exemple.pf');`
 
+La variable `AUXIMEA_MEMBERS` montre les annonces de services d'[Auximea](https://auximea.com) dans les prestations. Elle contient les identifiants des membres concernés (la fin de l'adresse de leur profil), séparés par des virgules, ou `all`. Vide, la liaison est coupée. N'y mettez `all` qu'une fois les membres d'Auximea informés que leurs annonces paraissent aussi ici.
+
 La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
 
 L'offre gratuite de Render met le service en veille : la première visite peut prendre environ une minute.
@@ -68,6 +70,6 @@ web/src/pages       écrans
 2. **Un vieux prix n'est jamais présenté comme actuel.** `effectivePrice` décide du statut à chaque lecture : vérifié (7 jours), récent (14 jours), non vérifié, promotion expirée.
 3. **Un prix estimé est toujours signalé** et n'entre jamais dans l'historique.
 4. **Une source sans autorisation reste bloquée** (`sources.authorized`). La Météo des prix de la DGAE l'est tant que son accord écrit n'est pas obtenu : ses [mentions légales](https://www.service-public.pf/dgae/mentions-legales/) réservent l'extraction.
-5. **Un partenariat n'influence aucun classement.**
+5. **Un partenariat n'influence aucun classement.** Les annonces d'Auximea suivent le même tri que les fiches.
 
 Fond de carte © contributeurs OpenStreetMap.

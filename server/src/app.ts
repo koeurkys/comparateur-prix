@@ -14,6 +14,7 @@ import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
 import * as lists from "./lists.js";
 import { Quota } from "./quota.js";
+import { Auximea } from "./services/auximea.js";
 import { registerServices } from "./services/routes.js";
 import { compareSellers } from "./sellers.js";
 import { reviewPrice, submitPrice } from "./prices/ingest.js";
@@ -45,7 +46,7 @@ export const loggedUrl = (url: string) => url.replace(/\?.*$/s, "").replace(/^(\
 /** La route reconnue fait foi, pas l'adresse reçue : « /%61pi/… » mène aussi à l'API. */
 const isApi = (req: FastifyRequest) => req.routeOptions.url?.startsWith("/api/") ?? false;
 
-export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: boolean } = {}) {
+export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: boolean; auximea?: Auximea } = {}) {
   const proxies = Number(process.env.TRUSTED_PROXIES ?? 1);
   const app = Fastify({
     logger: options.logger ? {
@@ -297,7 +298,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     return { ok: true };
   });
 
-  registerServices(app, db, cache, { strict, writes, images });
+  const auximea = options.auximea ?? Auximea.fromEnv(process.env.AUXIMEA_MEMBERS, (err) => app.log.warn(err, "Annonces d'Auximea non lues"));
+  registerServices(app, db, cache, auximea, { strict, writes, images });
 
   // --- Listes ---
   app.get("/api/lists", async (req) => ({ lists: await lists.myLists(db, auth.requireUser(req).id) }));

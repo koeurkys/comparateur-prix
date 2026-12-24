@@ -4,6 +4,7 @@ import * as auth from "../auth.js";
 import type { Cache } from "../cache.js";
 import { type Db, transaction } from "../db.js";
 import { AppError, notFound } from "../errors.js";
+import type { Auximea } from "./auximea.js";
 import { isCurrent, rankProviders, type Attributes, type Offer } from "./pricing.js";
 
 interface Criterion { id: number; name: string; kind: "choice" | "yes_no"; options: string[] }
@@ -22,7 +23,7 @@ const SELECT_TRADE = `SELECT t.id, t.slug, t.name, coalesce(t.icon, f.icon) AS i
 const SELECT_OFFER = `SELECT id, provider_id AS "providerId", trade_id AS "tradeId", name, description, basis, amount, is_minimum AS "isMinimum",
   duration_minutes AS "durationMinutes", attributes, confirmed_at AS "confirmedAt", (SELECT s.name FROM sources s WHERE s.id = source_id) AS source FROM offers`;
 
-export function registerServices(app: FastifyInstance, db: Db, cache: Cache, limits: Record<"strict" | "writes" | "images", RouteShorthandOptions>) {
+export function registerServices(app: FastifyInstance, db: Db, cache: Cache, auximea: Auximea, limits: Record<"strict" | "writes" | "images", RouteShorthandOptions>) {
   const slugify = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
   const criteriaOf = async (trade: Trade): Promise<Criterion[]> => (await db.query(
     "SELECT id, name, kind, options FROM trade_criteria WHERE trade_id = $1 OR trade_id = $2 ORDER BY trade_id = $1 DESC, position, id", [trade.id, trade.familyId])).rows;
@@ -57,16 +58,19 @@ export function registerServices(app: FastifyInstance, db: Db, cache: Cache, lim
     const { area, sort, ...filters } = tradeQuery.parse(req.query);
     const trade = (await db.query<Trade>(`${SELECT_TRADE} WHERE t.slug = $1 AND t.parent_id IS NOT NULL AND t.approved`, [(req.params as { id: string }).id])).rows[0];
     if (!trade) throw notFound("Métier");
-    const [criteria, offers] = await Promise.all([criteriaOf(trade), db.query<Offer & { providerId: number }>(
+    const [criteria, listings, offers] = await Promise.all([criteriaOf(trade), auximea.listings(trade.slug, area), db.query<Offer & { providerId: number }>(
       `${SELECT_OFFER} WHERE trade_id = $1 AND provider_id IN (SELECT id FROM providers WHERE NOT hidden AND ($2::text IS NULL OR area = $2))`, [trade.id, area ?? null])]);
     const candidates = [...Map.groupBy(offers.rows, (o) => o.providerId)].map(([providerId, list]) => ({ id: providerId, offers: list as Offer[] }));
+    // Les annonces d'Auximea suivent le même classement que les fiches d'ici.
+    candidates.push(...listings.map((l) => ({ id: l.id, offers: [{ ...l.offer, id: l.id, tradeId: trade.id }] })));
     const ranked = rankProviders(candidates, filters, sort);
     const info = new Map((await db.query(
       `SELECT id, name, area, address, (SELECT ph.id FROM photos ph WHERE ph.provider_id = p.id ORDER BY ph.created_at LIMIT 1) AS "photoId"
-       FROM providers p WHERE id = ANY($1)`, [ranked.map((r) => r.id)])).rows.map((r) => [r.id, r]));
+       FROM providers p WHERE id = ANY($1)`, [ranked.map((r) => r.id).filter((n) => n > 0)])).rows.map((r) => [r.id, { ...r, url: null }]));
+    for (const l of listings) info.set(l.id, { id: l.id, name: l.offer.name, area: l.area, address: l.address, photoId: null, url: l.url });
     return {
       trade, criteria,
-      bases: [...new Set(offers.rows.map((o) => o.basis))],
+      bases: [...new Set(candidates.flatMap((c) => c.offers.map((o) => o.basis)))],
       total: candidates.length,
       providers: ranked.slice(0, 100).map(({ offers: kept, ...r }) => ({ ...info.get(r.id), ...r, matching: kept.length, offers: kept })),
     };
