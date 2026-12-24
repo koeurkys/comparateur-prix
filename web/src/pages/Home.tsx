@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp } from "../context";
 import { SearchBox } from "../SearchBox";
+import { popularTrades, TradeIcon, useTrades } from "./Services";
 import { SellerRanking, useSellers } from "./Sellers";
 import { CategoryIcon, Empty, ErrorText, Loading, ProductRow } from "../ui";
 
@@ -13,6 +14,7 @@ export function HomePage() {
     queryKey: ["products", "offers", place],
     queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, promoOnly: true, sort: "discount", limit: 6 } }),
   });
+  const families = useTrades().data?.families ?? [];
   const sellers = useSellers();
   const ranked = sellers.data?.sellers.filter((s) => s.percent !== null) ?? [];
   const lists = useQuery({ queryKey: ["lists"], queryFn: () => api<{ lists: ListSummary[] }>("/lists"), enabled: !!user });
@@ -34,6 +36,10 @@ export function HomePage() {
           </div>
         </section>
       )}
+      <section>
+        <div className="section-head"><h2>Services</h2><Link to="/services">Tout voir</Link></div>
+        <div className="rail aisles">{popularTrades(families).slice(0, 12).map((t) => <Link key={t.id} className="aisle" to={`/services/${t.slug}`}><span><TradeIcon icon={t.icon} size={36} /></span>{t.name}</Link>)}</div>
+      </section>
       <section>
         <div className="section-head"><h2>Promotions à {settings.area}</h2><Link to="/recherche?promoOnly=true&sort=discount">Tout voir</Link></div>
         {offers.isPending ? <Loading /> : offers.error ? <ErrorText error={offers.error} />

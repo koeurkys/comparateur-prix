@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { api, type Product, type Store } from "../api";
 import { useApp, useFormat } from "../context";
 import { SearchBox } from "../SearchBox";
+import { findTrades, TradeIcon, useTrades } from "./Services";
 import { Dialog, Empty, ErrorText, Loading, ProductRow } from "../ui";
 
 const PAGE = 20;
@@ -38,6 +39,7 @@ export function SearchPage() {
   const [geoError, setGeoError] = useState<Error | null>(null);
   const active = ["category", "brand", "storeId", "chainId", "maxPrice", "distance", "promoOnly"].filter((k) => get(k)).length;
   const hidden = ["brand", "maxPrice", "distance"].filter((k) => get(k)).length;
+  const trades = findTrades(useTrades().data?.families ?? [], q).slice(0, 6);
   const chains = [...new Map((stores.data?.stores ?? []).filter((s) => s.chainId).map((s) => [s.chainId!, s.chain!]))];
   const pill = (k: string) => `pill${get(k) ? " on" : ""}`;
 
@@ -45,6 +47,7 @@ export function SearchPage() {
     <>
       <h1 className="sr">Recherche de produits</h1>
       <SearchBox className="mobile" />
+      {trades.length > 0 && <div className="rail filter-bar">{trades.map((t) => <Link key={t.id} className="pill" to={`/services/${t.slug}`}><TradeIcon icon={t.icon} size={18} />{t.name}</Link>)}</div>}
       <div className="rail filter-bar" role="group" aria-label="Filtres">
         <button className={`pill${hidden ? " on" : ""}`} onClick={() => setMore(true)}><SlidersHorizontal size={18} aria-hidden />Filtres{hidden > 0 && ` (${hidden})`}</button>
         <select className={pill("sort")} aria-label="Trier" value={get("sort")} onChange={(e) => set({ sort: e.target.value })}>

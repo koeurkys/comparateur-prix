@@ -58,6 +58,7 @@ server/src/prices   contrôle des prix (ingest.ts) et statut d'un prix (freshnes
 server/src/basket.ts  calcul du panier, sans accès à la base
 server/src/catalog.ts recherche et comparaison
 server/src/app.ts   routes de l'API
+server/src/services prestations : métiers, fiches, formules et photos (pricing.ts classe les prix)
 web/src/pages       écrans
 ```
 

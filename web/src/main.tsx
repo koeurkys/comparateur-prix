@@ -2,7 +2,7 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { House, ListChecks, MapPinned, Search, UserRound } from "lucide-react";
+import { BriefcaseBusiness, House, ListChecks, MapPinned, Search, UserRound } from "lucide-react";
 import { Component, lazy, type ReactNode, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router";
@@ -12,6 +12,9 @@ import { AccountPage } from "./pages/Account";
 import { HomePage } from "./pages/Home";
 import { JoinPage, ListPage, ListsPage } from "./pages/Lists";
 import { NewProductPage, ProductPage } from "./pages/Product";
+import { MyProviderPage, ProviderPage } from "./pages/Provider";
+import { ComparePage, ServicesPage, TradePage } from "./pages/Services";
+import { TradesAdminPage } from "./pages/TradesAdmin";
 import { SellersPage } from "./pages/Sellers";
 import { ReviewsPage } from "./pages/Reviews";
 import { SearchPage } from "./pages/Search";
@@ -29,7 +32,8 @@ const client = new QueryClient({
 // Sur ordinateur, le nom du site mène à l'accueil et la recherche est toujours dans l'en-tête.
 const NAV = [
   { to: "/", label: "Accueil", icon: House, mobile: true }, { to: "/recherche", label: "Recherche", icon: Search, mobile: true },
-  { to: "/listes", label: "Listes", icon: ListChecks }, { to: "/magasins", label: "Magasins", icon: MapPinned },
+  { to: "/services", label: "Services", icon: BriefcaseBusiness }, { to: "/listes", label: "Listes", icon: ListChecks },
+  { to: "/magasins", label: "Magasins", icon: MapPinned, desktop: true },
   { to: "/compte", label: "Compte", icon: UserRound },
 ];
 
@@ -45,7 +49,7 @@ function Shell() {
           <Link to="/" className="brand">Comparateur de prix</Link>
           <SearchBox />
           <nav aria-label="Navigation principale">
-            {NAV.map(({ to, label, icon: Icon, mobile }) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => [isActive && "active", mobile && "mobile"].filter(Boolean).join(" ")}><Icon size={24} aria-hidden /><span>{label}</span></NavLink>)}
+            {NAV.map(({ to, label, icon: Icon, mobile, desktop }) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => [isActive && "active", mobile && "mobile", desktop && "desktop"].filter(Boolean).join(" ")}><Icon size={24} aria-hidden /><span>{label}</span></NavLink>)}
           </nav>
           {config.areas.length > 1
             ? <label className="area"><span className="sr">Île ou ville</span>
@@ -53,7 +57,7 @@ function Shell() {
             : config.areas[0] && <span className="area">{config.areas[0].name}</span>}
         </div>
       </header>
-      {config.demo && <p className="demo" role="note"><b>Démonstration :</b> magasins, marques et prix fictifs</p>}
+      {config.demo && <p className="demo" role="note"><b>Démonstration :</b> tous les prix sont fictifs</p>}
       <main id="contenu">
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -65,6 +69,12 @@ function Shell() {
             <Route path="/listes/:id" element={<ListPage />} />
             <Route path="/rejoindre/:token" element={<JoinPage />} />
             <Route path="/magasins" element={<StoresPage />} />
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="/services/:slug" element={<TradePage />} />
+            <Route path="/services/:slug/comparer" element={<ComparePage />} />
+            <Route path="/pro/:id" element={<ProviderPage />} />
+            <Route path="/ma-fiche" element={<MyProviderPage />} />
+            <Route path="/metiers" element={<TradesAdminPage />} />
             <Route path="/enseignes" element={<SellersPage />} />
             <Route path="/compte" element={<AccountPage />} />
             <Route path="/releves" element={<ReviewsPage />} />

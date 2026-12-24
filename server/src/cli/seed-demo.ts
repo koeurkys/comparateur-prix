@@ -63,6 +63,7 @@ export async function removeDemo(db: Db) {
     await tx.query("DELETE FROM products WHERE is_demo");
     await tx.query("DELETE FROM stores WHERE is_demo");
     await tx.query("DELETE FROM sources WHERE code = 'demo'");
+    await tx.query("DELETE FROM providers WHERE is_demo");
   });
 }
 
@@ -114,6 +115,68 @@ export async function seedDemo(db: Db) {
       `INSERT INTO current_prices
        SELECT DISTINCT ON (product_id, store_id) product_id, store_id, id, amount, is_promo, regular_amount, promo_ends_on, confidence, source_id, collected_at, observed_at
        FROM price_observations WHERE source_id = $1 ORDER BY product_id, store_id, observed_at DESC`, [source]);
+  });
+  await seedDemoServices(db);
+}
+
+type DemoOffer = [trade: string, name: string, basis: string, amount: number | null, duration: number | null, attributes: Record<string, true | string[]>, isMinimum?: boolean];
+// Professionnels FICTIFS. Le dernier nombre est l'âge des tarifs en jours.
+const PROVIDERS: [name: string, address: string, description: string, offers: DemoOffer[], age: number][] = [
+  ["Démo Coiffure Tiare", "Papeete", "Salon fictif au centre-ville.", [
+    ["coiffeur", "Coupe femme", "fixed", 4500, 45, { Pour: ["Femme"], Prestation: ["Coupe"] }],
+    ["coiffeur", "Coupe et brushing", "fixed", 6500, 75, { Pour: ["Femme"], Prestation: ["Coupe", "Brushing"] }],
+    ["coiffeur", "Couleur complète", "fixed", 9500, 120, { Pour: ["Femme"], Prestation: ["Couleur"] }, true]], 4],
+  ["Démo Salon Moana", "Punaauia", "Salon fictif pour toute la famille.", [
+    ["coiffeur", "Coupe homme", "fixed", 2500, 30, { Pour: ["Homme"], Prestation: ["Coupe"] }],
+    ["coiffeur", "Coupe enfant", "fixed", 1800, 20, { Pour: ["Enfant"], Prestation: ["Coupe"] }],
+    ["coiffeur", "Coupe femme", "fixed", 5000, 45, { Pour: ["Femme"], Prestation: ["Coupe"] }]], 21],
+  ["Démo Coiffure à domicile", "Mahina", "Coiffeur fictif qui se déplace chez vous.", [
+    ["coiffeur", "Coupe à domicile", "fixed", 5500, 60, { Pour: ["Femme", "Homme"], Prestation: ["Coupe"], "À domicile": true }],
+    ["coiffeur", "Forfait mariage", "quote", null, null, { Pour: ["Femme"], Prestation: ["Mariage"], "À domicile": true }]], 12],
+  ["Démo Bâti Récif", "Faa'a", "Entreprise de travaux fictive.", [
+    ["macon", "Mur en parpaings", "m2", 14500, null, { "Type de travaux": ["Neuf"], "Fournitures comprises": true, "Garantie décennale": true }],
+    ["macon", "Dalle béton", "m2", 11000, null, { "Type de travaux": ["Neuf", "Rénovation"] }, true],
+    ["peintre", "Peinture intérieure", "m2", 1900, null, { "Type de travaux": ["Rénovation"], "Fournitures comprises": true }]], 30],
+  ["Démo Maçonnerie Motu", "Taravao", "Maçon fictif.", [
+    ["macon", "Mur en parpaings", "m2", 12800, null, { "Type de travaux": ["Neuf"], "Déplacement compris": true }],
+    ["macon", "Extension de maison", "quote", null, null, { "Type de travaux": ["Neuf"], "Garantie décennale": true }]], 8],
+  ["Démo Peinture Lagon", "Pirae", "Peintre fictif.", [
+    ["peintre", "Peinture intérieure", "m2", 1650, null, { "Type de travaux": ["Rénovation"] }],
+    ["peintre", "Façade", "m2", 2400, null, { "Type de travaux": ["Rénovation"], "Fournitures comprises": true }, true]], 200],
+  ["Démo Plomberie Vai", "Papeete", "Plombier fictif, dépannage 7 jours sur 7.", [
+    ["plombier", "Débouchage", "fixed", 9000, 60, { "Type de travaux": ["Dépannage"], "Déplacement compris": true }],
+    ["plombier", "Main-d'œuvre", "hour", 5500, null, { "Type de travaux": ["Dépannage", "Rénovation"] }]], 15],
+  ["Démo Eau Service", "Punaauia", "Plombier fictif.", [
+    ["plombier", "Débouchage", "fixed", 7500, 60, { "Type de travaux": ["Dépannage"] }],
+    ["plombier", "Pose de chauffe-eau", "fixed", 38000, 180, { "Type de travaux": ["Neuf", "Rénovation"], "Fournitures comprises": true }, true]], 2],
+  ["Démo Garage Vaima", "Pirae", "Garage fictif.", [
+    ["garagiste", "Vidange", "fixed", 12500, 60, { "Pièces comprises": true }], ["garagiste", "Main-d'œuvre", "hour", 6500, null, {}]], 6],
+  ["Démo Cours Fenua", "Papeete", "Professeur fictif.", [
+    ["soutien-scolaire", "Cours particulier", "hour", 3500, 60, { Format: ["Individuel"], Niveau: ["Débutant", "Intermédiaire"], "À distance": true }],
+    ["soutien-scolaire", "Petit groupe", "hour", 1800, 60, { Format: ["En groupe"], Niveau: ["Débutant"] }]], 10],
+];
+
+export async function seedDemoServices(db: Db) {
+  const criteria = (await db.query("SELECT c.id, c.name, c.trade_id, t.parent_id IS NULL AS family FROM trade_criteria c JOIN trades t ON t.id = c.trade_id")).rows;
+  const trades = new Map((await db.query("SELECT id, slug, parent_id FROM trades")).rows.map((t) => [t.slug as string, t]));
+  await transaction(db, async (tx) => {
+    for (const [name, town, description, offers, age] of PROVIDERS) {
+      const providerId = (await tx.query("INSERT INTO providers (name, description, area, address, is_demo) VALUES ($1, $2, $3, $4, true) RETURNING id",
+        [name, description, AREA, town])).rows[0].id;
+      for (const [slug, offer, basis, amount, duration, named, isMinimum] of offers) {
+        const trade = trades.get(slug);
+        if (!trade) continue; // métier retiré par l'équipe
+        const attributes = Object.fromEntries(Object.entries(named).flatMap(([label, value]) => {
+          const c = criteria.find((x) => x.name === label && (x.trade_id === trade.id || x.trade_id === trade.parent_id));
+          return c ? [[c.id, value]] : [];
+        }));
+        await tx.query(
+          `WITH o AS (INSERT INTO offers (provider_id, trade_id, name, basis, amount, is_minimum, duration_minutes, attributes, confirmed_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now() - $9 * interval '1 day') RETURNING id, basis, amount, confirmed_at)
+           INSERT INTO offer_prices SELECT * FROM o`,
+          [providerId, trade.id, offer, basis, amount, isMinimum ?? false, duration, attributes, age]);
+      }
+    }
   });
 }
 

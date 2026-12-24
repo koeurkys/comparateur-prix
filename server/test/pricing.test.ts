@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { optimizeBasket } from "../src/basket.js";
 import { effectivePrice, median, unitPrice } from "../src/prices/freshness.js";
 import { assessAmount } from "../src/prices/ingest.js";
+import { rankProviders, type Offer } from "../src/services/pricing.js";
 import { scoreSellers } from "../src/sellers.js";
 
 const now = new Date("2026-12-24T09:00:00Z"); // 23 décembre, 23 h à Tahiti
@@ -100,5 +101,33 @@ describe("comparaison des enseignes", () => {
   it("compte une seule fois une enseigne qui a plusieurs magasins", () => {
     const scores = scoreSellers(products.flatMap((p) => [row("A", p, 100), row("A", p, 100), row("A", p, 100), row("B", p, 300)]));
     expect(scores.get("A")!.percent).toBe(-50);
+  });
+});
+
+describe("prix des prestations", () => {
+  let n = 0;
+  const offer = (amount: number | null, over: Partial<Offer> = {}): Offer => ({
+    id: ++n, tradeId: 1, name: "Coupe", description: "", basis: amount === null ? "quote" : "fixed", amount, isMinimum: false,
+    durationMinutes: null, attributes: {}, confirmedAt: daysAgo(1), ...over,
+  });
+  const rank = (candidates: Offer[][], filters = {}) =>
+    rankProviders(candidates.map((offers, i) => ({ id: i + 1, offers })), filters, "price", now);
+
+  it("affiche « à partir de » le moins cher quand plusieurs formules existent", () => {
+    expect(rank([[offer(4500), offer(2500)]])[0]!.price).toEqual({ amount: 2500, basis: "fixed", minimum: true });
+    expect(rank([[offer(4500)]])[0]!.price).toEqual({ amount: 4500, basis: "fixed", minimum: false });
+  });
+
+  it("recalcule ce minimum sur les seules formules qui correspondent aux filtres", () => {
+    const salon = [offer(1800, { attributes: { 1: ["Enfant"] } }), offer(5000, { attributes: { 1: ["Femme"], 2: true } }), offer(7000, { name: "Couleur", attributes: { 1: ["Femme"] } })];
+    expect(rank([salon], { criteria: { 1: "Femme" } })[0]!.price).toMatchObject({ amount: 5000, minimum: true });
+    expect(rank([salon], { criteria: { 1: "Femme", 2: "true" } })[0]!.price).toMatchObject({ amount: 5000, minimum: false });
+    expect(rank([salon], { q: "COULEUR" })[0]!.price).toMatchObject({ amount: 7000 });
+    expect(rank([salon], { criteria: { 1: "Homme" } })).toEqual([]);
+  });
+
+  it("ne mélange pas les bases, les tarifs anciens et les devis dans le classement", () => {
+    const result = rank([[offer(null)], [offer(10, { confirmedAt: daysAgo(200) })], [offer(100, { basis: "hour" })], [offer(900)], [offer(800)]]);
+    expect(result.map((r) => [r.id, r.tier])).toEqual([[5, "comparable"], [4, "comparable"], [3, "other_basis"], [2, "outdated"], [1, "quote"]]);
   });
 });

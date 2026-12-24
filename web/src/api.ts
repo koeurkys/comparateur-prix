@@ -23,6 +23,24 @@ export interface Seller {
   prices: number; promos: number; compared: number; cheapest: number; percent: number | null;
 }
 export interface SellerComparison { sellers: Seller[]; categories: { slug: string; name: string; percent: number }[] }
+export type Basis = "fixed" | "hour" | "day" | "km" | "m2" | "quote";
+export interface Trade { id: number; slug: string; name: string; icon: string | null; familyId: number | null; familyName: string | null; approved: boolean; providers?: number }
+export interface TradeFamily extends Trade { trades: Trade[] }
+export interface Criterion { id: number; name: string; kind: "choice" | "yes_no"; options: string[] }
+export type Attributes = Record<string, true | string[]>;
+export interface Offer {
+  id: number; tradeId: number; name: string; description: string; basis: Basis; amount: number | null; isMinimum: boolean;
+  durationMinutes: number | null; attributes: Attributes; confirmedAt: string; current?: boolean; source: string | null;
+}
+export interface ProviderResult {
+  id: number; name: string; area: string; address: string; photoId: string | null; matching: number; offers: Offer[]; confirmedAt: string;
+  price: { amount: number; basis: Basis; minimum: boolean } | null; tier: "comparable" | "other_basis" | "outdated" | "quote";
+}
+export interface TradeResults { trade: Trade; criteria: Criterion[]; bases: Basis[]; total: number; providers: ProviderResult[] }
+export interface Provider {
+  id: number; name: string; description: string; area: string; address: string; phone: string; hidden: boolean; isDemo: boolean; source: string | null;
+  canEdit: boolean; photos: string[]; trades: (Trade & { criteria: Criterion[] })[]; offers: Offer[];
+}
 export interface HistoryPoint { storeId: number; storeName: string; amount: number; isPromo: boolean; observedAt: string }
 export interface ListSummary { id: string; name: string; role: "owner" | "editor"; itemCount: number; checkedCount: number; memberCount: number }
 export interface ListItem {
@@ -53,12 +71,13 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 export async function api<T>(path: string, options: { method?: string; body?: unknown; query?: Query } = {}): Promise<T> {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(options.query ?? {})) if (v !== undefined && v !== null && v !== "") search.set(k, String(v));
+  const file = options.body instanceof Blob ? options.body : null;
   let res: Response;
   try {
     res = await fetch(`/api${path}${search.size ? `?${search}` : ""}`, {
       method: options.method ?? (options.body === undefined ? "GET" : "POST"),
-      headers: options.body === undefined ? {} : { "content-type": "application/json" },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      headers: options.body === undefined ? {} : { "content-type": file ? file.type : "application/json" },
+      body: options.body === undefined ? undefined : file ?? JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, "Connexion impossible. Vérifiez votre accès à Internet.");
