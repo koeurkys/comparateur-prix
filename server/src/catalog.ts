@@ -7,6 +7,7 @@ export interface Position { lat: number; lng: number }
 export interface StorePrice extends EffectivePrice {
   storeId: number;
   storeName: string;
+  chainId: number | null;
   unitPrice: number;
   confidence: number;
   source: string;
@@ -42,6 +43,7 @@ export interface SearchFilters {
   category?: string;
   brand?: string;
   storeId?: number;
+  chainId?: number;
   area?: string;
   maxPrice?: number;
   maxDistanceKm?: number;
@@ -85,13 +87,14 @@ export async function searchProducts(db: Db, f: SearchFilters, position: Positio
   const prices = await loadPrices(db, rows.map((r) => r.id), position, now, f.area);
   let products = rows.map((r) => toSummary(r, prices.get(r.id) ?? []));
 
-  const priceFilter = f.storeId || f.maxPrice || f.maxDistanceKm;
+  const priceFilter = f.storeId || f.chainId || f.maxPrice || f.maxDistanceKm;
   if (priceFilter) {
     products = products
       .map((p) => ({
         ...p,
         prices: p.prices.filter((x) =>
           (!f.storeId || x.storeId === f.storeId)
+          && (!f.chainId || x.chainId === f.chainId)
           && (!f.maxDistanceKm || (x.distanceKm !== null && x.distanceKm <= f.maxDistanceKm))
           && (!f.maxPrice || (x.current && x.amount <= f.maxPrice))),
       }))
@@ -118,7 +121,7 @@ const toSummary = (r: Record<string, any>, prices: StorePrice[]): ProductSummary
 /** Prix par produit : d'abord les prix actuels du moins cher au plus cher, puis les autres. */
 export async function loadPrices(db: Db, productIds: number[], position: Position | null, now: Date, area?: string) {
   const { rows } = await db.query(
-    `SELECT cp.*, s.name AS store_name, s.lat, s.lng, r.timezone, src.name AS source_name
+    `SELECT cp.*, s.name AS store_name, s.chain_id, s.lat, s.lng, r.timezone, src.name AS source_name
      FROM current_prices cp JOIN stores s ON s.id = cp.store_id JOIN regions r ON r.id = s.region_id
      JOIN sources src ON src.id = cp.source_id
      WHERE cp.product_id = ANY($1) AND ($2::text IS NULL OR s.area = $2)`,
@@ -130,7 +133,7 @@ export async function loadPrices(db: Db, productIds: number[], position: Positio
     result.set(r.product_id, list);
     list.push({
       ...effectivePrice(r, now, r.timezone),
-      storeId: r.store_id, storeName: r.store_name, unitPrice: 0, confidence: r.confidence, source: r.source_name,
+      storeId: r.store_id, storeName: r.store_name, chainId: r.chain_id, unitPrice: 0, confidence: r.confidence, source: r.source_name,
       collectedAt: r.collected_at, lastVerifiedAt: r.last_verified_at,
       distanceKm: position && r.lat !== null && r.lng !== null ? distanceKm(position, r) : null,
     });

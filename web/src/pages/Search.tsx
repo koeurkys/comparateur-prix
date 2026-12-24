@@ -26,7 +26,7 @@ export function SearchPage() {
   const page = Math.max(1, Number(get("page")) || 1);
   const maxPrice = f.parseMoney(get("maxPrice"));
   const query = {
-    ...place, q, category: get("category"), brand: get("brand"), storeId: get("storeId"), maxPrice: maxPrice && maxPrice > 0 ? maxPrice : undefined,
+    ...place, q, category: get("category"), brand: get("brand"), storeId: get("storeId"), chainId: get("chainId"), maxPrice: maxPrice && maxPrice > 0 ? maxPrice : undefined,
     maxDistanceKm: position ? get("distance") : "", promoOnly: get("promoOnly"), sort: get("sort"), limit: PAGE, offset: (page - 1) * PAGE,
   };
   const results = useQuery({
@@ -36,8 +36,9 @@ export function SearchPage() {
   const stores = useQuery({ queryKey: ["stores", { area: place.area }], queryFn: () => api<{ stores: Store[] }>("/stores", { query: { area: place.area } }) });
   const [more, setMore] = useState(false);
   const [geoError, setGeoError] = useState<Error | null>(null);
-  const active = ["category", "brand", "storeId", "maxPrice", "distance", "promoOnly"].filter((k) => get(k)).length;
+  const active = ["category", "brand", "storeId", "chainId", "maxPrice", "distance", "promoOnly"].filter((k) => get(k)).length;
   const hidden = ["brand", "maxPrice", "distance"].filter((k) => get(k)).length;
+  const chains = [...new Map((stores.data?.stores ?? []).filter((s) => s.chainId).map((s) => [s.chainId!, s.chain!]))];
   const pill = (k: string) => `pill${get(k) ? " on" : ""}`;
 
   return (
@@ -50,7 +51,11 @@ export function SearchPage() {
           <option value="">Par pertinence</option><option value="price">Par prix</option><option value="unit_price">Par prix au kilo ou au litre</option><option value="discount">Par promotion</option></select>
         <button className="pill" aria-pressed={get("promoOnly") === "true"} onClick={() => set({ promoOnly: get("promoOnly") ? "" : "true" })}>Promotions</button>
         <select className={pill("category")} aria-label="Rayon" value={get("category")} onChange={(e) => set({ category: e.target.value })}><option value="">Tous les rayons</option>{config.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
-        <select className={pill("storeId")} aria-label="Magasin" value={get("storeId")} onChange={(e) => set({ storeId: e.target.value })}><option value="">Tous les magasins</option>{stores.data?.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <select className={`pill${get("storeId") || get("chainId") ? " on" : ""}`} aria-label="Magasin" value={get("chainId") ? `chainId:${get("chainId")}` : get("storeId") && `storeId:${get("storeId")}`}
+          onChange={(e) => { const [key, value] = e.target.value.split(":"); set({ storeId: "", chainId: "", ...(key && { [key]: value! }) }); }}>
+          <option value="">Tous les magasins</option>
+          {chains.length > 0 && <optgroup label="Enseignes">{chains.map(([id, name]) => <option key={id} value={`chainId:${id}`}>{name}</option>)}</optgroup>}
+          <optgroup label="Magasins">{stores.data?.stores.map((s) => <option key={s.id} value={`storeId:${s.id}`}>{s.name}</option>)}</optgroup></select>
       </div>
       {more && <Dialog title="Filtres" onClose={() => setMore(false)}>
         <div className="form">

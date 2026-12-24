@@ -228,3 +228,20 @@ it("la limite d'essais est propre à chaque visiteur derrière les relais de l'h
   expect(await remaining("203.0.113.9, 198.51.100.1")).toBe(298);
   await hosted.close();
 });
+
+it("compare les enseignes et retrouve toutes leurs offres", async () => {
+  const admin = await signUp(true);
+  const area = "Raiatea";
+  const [a1, a2, b] = [await addStore(admin, "Alpha nord", { area, chain: "Alpha" }), await addStore(admin, "Alpha sud", { area, chain: "Alpha" }), await addStore(admin, "Bêta", { area })];
+  for (let i = 0; i < 5; i++) {
+    const productId = await addProduct(admin, `Outil ${i}`, { category: "maison" });
+    await call("POST", "/api/prices", { productId, storeId: i % 2 ? a1 : a2, amount: 800, ...(i === 0 && { isPromo: true, regularAmount: 1000 }) }, admin);
+    await call("POST", "/api/prices", { productId, storeId: b, amount: 1200 }, admin);
+  }
+  const { sellers, categories } = (await call("GET", `/api/sellers?area=${area}`)).body;
+  expect(sellers.map((s: any) => [s.name, s.stores, s.percent, s.promos])).toEqual([["Alpha", 2, -20, 1], ["Bêta", 1, 20, 0]]);
+  expect(categories).toEqual([{ slug: "maison", name: "Alpha", percent: -20 }]);
+  const search = async (query: string) => (await call("GET", `/api/products?area=${area}&chainId=${sellers[0].chainId}${query}`)).body.total;
+  expect(await search("")).toBe(5);
+  expect(await search("&promoOnly=true")).toBe(1);
+});

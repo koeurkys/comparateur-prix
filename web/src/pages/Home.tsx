@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp } from "../context";
 import { SearchBox } from "../SearchBox";
+import { SellerRanking, useSellers } from "./Sellers";
 import { CategoryIcon, Empty, ErrorText, Loading, ProductRow } from "../ui";
 
 export function HomePage() {
@@ -12,6 +13,8 @@ export function HomePage() {
     queryKey: ["products", "offers", place],
     queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, promoOnly: true, sort: "discount", limit: 6 } }),
   });
+  const sellers = useSellers();
+  const ranked = sellers.data?.sellers.filter((s) => s.percent !== null) ?? [];
   const lists = useQuery({ queryKey: ["lists"], queryFn: () => api<{ lists: ListSummary[] }>("/lists"), enabled: !!user });
 
   return (
@@ -22,7 +25,7 @@ export function HomePage() {
       </section>
       <section>
         <div className="section-head"><h2>Rayons</h2><Link to="/recherche">Tout voir</Link></div>
-        <div className="rail aisles">{config.categories.map((c) => <Link key={c.slug} className="aisle" to={`/recherche?category=${c.slug}`}><span><CategoryIcon slug={c.slug} size={36} /></span>{c.name}</Link>)}</div>
+        <div className="rail aisles">{config.categories.filter((c) => c.products > 0).map((c) => <Link key={c.slug} className="aisle" to={`/recherche?category=${c.slug}`}><span><CategoryIcon slug={c.slug} size={36} /></span>{c.name}</Link>)}</div>
       </section>
       {!!lists.data?.lists.length && (
         <section><div className="section-head"><h2>Mes listes</h2><Link to="/listes">Tout voir</Link></div>
@@ -37,6 +40,10 @@ export function HomePage() {
           : offers.data.products.length ? <div className="rows">{offers.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>
           : <Empty title="Aucune promotion en cours"><p>Les promotions signalées en magasin apparaîtront ici.</p><Link className="btn" to="/recherche">Parcourir les produits</Link></Empty>}
       </section>
+      {ranked.length > 1 && <section>
+        <div className="section-head"><h2>Enseignes les moins chères</h2><Link to="/enseignes">Comparer</Link></div>
+        <SellerRanking sellers={ranked.slice(0, 3)} />
+      </section>}
       <nav className="menu" aria-label="Raccourcis">
         <Link to="/magasins"><MapPinned size={24} aria-hidden />Voir les magasins sur la carte<ChevronRight className="chevron" size={20} aria-hidden /></Link>
         <Link to="/produit/nouveau"><ScanBarcode size={24} aria-hidden />Ajouter un produit<ChevronRight className="chevron" size={20} aria-hidden /></Link>

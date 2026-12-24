@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Apple, Baby, Beef, Check, CircleHelp, Clock, Croissant, CupSoda, Milk, Package, ShieldCheck, ShowerHead, Snowflake, SprayCan, TicketX, Wheat, Cookie, X } from "lucide-react";
+import { Apple, Baby, Beef, Car, Check, CircleHelp, Clock, Croissant, CupSoda, Hammer, Milk, Package, PawPrint, Shirt, Smartphone, ShieldCheck, ShowerHead, Snowflake, SprayCan, TicketX, Wheat, Cookie, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { type Product, type Status } from "./api";
@@ -19,6 +19,7 @@ export function Freshness({ price }: { price: Product["prices"][0] }) {
 
 const ICONS: Record<string, typeof Check> = {
   "fruits-legumes": Apple, "viandes-poissons": Beef, cremerie: Milk, "epicerie-salee": Wheat, "epicerie-sucree": Cookie,
+  animaux: PawPrint, maison: Hammer, "high-tech": Smartphone, mode: Shirt, auto: Car,
   pain: Croissant, boissons: CupSoda, surgeles: Snowflake, bebe: Baby, hygiene: ShowerHead, entretien: SprayCan,
 };
 export function CategoryIcon({ slug, size = 20 }: { slug: string | null; size?: number }) {
