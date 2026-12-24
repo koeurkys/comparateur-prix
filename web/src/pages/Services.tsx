@@ -8,7 +8,6 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Basis, type Offer, type ProviderResult, type Trade, type TradeFamily, type TradeResults } from "../api";
 import { ago, useApp, useFormat } from "../context";
-import { Picture, tradePicture, tradeTone } from "../pictures";
 import { Dialog, Empty, ErrorText, Loading } from "../ui";
 
 const ICONS: Record<string, typeof Check> = {
@@ -48,10 +47,8 @@ export function ServicePrice({ price, outdated }: { price: ProviderResult["price
     : <span className="price"><span>{price.minimum && <small>À partir de </small>}<b>{f.money(price.amount)}</b> {BASIS[price.basis].suffix && <small>{BASIS[price.basis].suffix}</small>}</span></span>;
 }
 
-/** La couleur suit la famille de métiers, pour s'y retrouver d'un écran à l'autre. */
 export const TradeTile = ({ trade }: { trade: Trade }) => (
-  <Link className={`trade-tile ${tradeTone(trade.familyId ?? trade.id)}`} to={`/services/${trade.slug}`}>{trade.name}
-    {!!trade.providers && <small>{trade.providers} pro{trade.providers > 1 ? "s" : ""}</small>}<Picture name={tradePicture(trade.icon)} size={76} /></Link>
+  <Link className="trade-tile" to={`/services/${trade.slug}`}><TradeIcon icon={trade.icon} size={22} /><span>{trade.name}{!!trade.providers && <small>{trade.providers} pro{trade.providers > 1 ? "s" : ""}</small>}</span></Link>
 );
 
 export function ServicesPage() {
@@ -165,7 +162,7 @@ function ProviderCard({ provider: p, trade, picked, onPick }: { provider: Provid
   return (
     <div className="product-card provider-card">
       <Link to={`/pro/${p.id}`} className="product-row">
-        <div className={`product-image ${p.photoId ? "" : tradeTone(trade.familyId ?? trade.id)}`}>{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <Picture name={tradePicture(trade.icon)} size={112} />}</div>
+        <div className={`product-image${p.photoId ? " real" : ""}`}>{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <TradeIcon icon={trade.icon} size={36} />}</div>
         <div className="card-text"><ServicePrice price={p.price} outdated={p.tier === "outdated"} />
         <strong>{p.name}</strong>
         <span className="muted">{p.matching} formule{p.matching > 1 ? "s" : ""}{p.address && `, ${p.address}`}</span>

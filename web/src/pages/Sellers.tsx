@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Seller, type SellerComparison } from "../api";
 import { useApp } from "../context";
-import { categoryPicture, Picture } from "../pictures";
+import { CategoryPhoto } from "../photos";
 import { Empty, ErrorText, Loading } from "../ui";
 
 const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
@@ -68,7 +68,7 @@ export function SellersPage() {
       </section>
       {!category && best.length > 0 && <section>
         <h2>La moins chère par rayon</h2>
-        <div className="menu">{best.map((b) => <button key={b.slug} onClick={() => choose(b.slug)}><Picture name={categoryPicture(b.slug)} size={36} /><span>{name(b.slug)}</span>
+        <div className="menu">{best.map((b) => <button key={b.slug} onClick={() => choose(b.slug)}><span className="thumb"><CategoryPhoto slug={b.slug} size={22} /></span><span>{name(b.slug)}</span>
           <span className="value"><b>{b.name}</b><br /><span className="muted">{percent(b.percent)}</span></span><ChevronRight className="chevron" size={20} aria-hidden /></button>)}</div>
       </section>}
     </>

@@ -1,0 +1,126 @@
+{
+ "fruit": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/0a366fba-0fa0-5288-8165-bc506f0407ac.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "supermarket": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/f2dc01c5-0c04-5647-8c94-552fd0e30492.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "meat": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/d7490248-307f-5e50-847e-16919f199ef6.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cheese": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/576cf507-2d55-53c7-a46b-6649a7a1ade9.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "pasta": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/fe8e1440-d831-505c-a857-b25a6288cb18.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cookies": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/4cab09ad-e1e2-5416-b1c2-5a0a68c630b3.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bread": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/cdfc92c1-dd9c-522a-8a00-c79b19ee81aa.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "drinks": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/4f58f974-3f63-59fa-b8ad-a0c009e6791c.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bath": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/78d2b669-7691-5fef-8c07-8b7573aa08b0.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "laundry": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/a2beed5d-32ab-5768-bcff-919a36fc511d.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tools": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/761c62d8-e3d0-5cc2-afa8-e898d0c20a7b.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "rice": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/92872837-46e5-5c1c-8682-dcafc64dc164.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tomato": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/529210db-f274-53d5-8a4f-724cea964a0f.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "flour": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/40cb1300-cade-55bf-a3de-bd14cac4be2c.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sugar": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/08991465-3b72-5926-b599-714d0f789f99.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "jam": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/e87537dc-128a-5aa2-a6d1-a8ac971a6108.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "chocolate": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/d38a002b-93d7-5f82-90cd-d1170241bf88.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cereal": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/f630ac5f-15e6-59e4-b3f3-9a7b15b39d44.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "coffee": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/6396b502-f5f1-5bb0-8c15-2c08a33f2877.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "milk": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/9cac323d-5ca7-51ad-b1a9-f6583accaf9f.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "yogurt": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/c9ea7a2d-95d7-5975-b119-c55ae0500161.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "egg": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/d8b83672-3389-5bb0-88b5-43bd3abbeecd.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "banana": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/0f92c1cb-61d8-5551-80f4-375ce0a1064e.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "potato": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/b90c3103-c855-54b9-9237-9cca5ccf0e2a.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "onion": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/f412d5ad-0d97-5859-801f-94149b392ef3.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "peas": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/1b722fd7-14ed-5afe-870f-4d7585277c13.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "water": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/e3dc75f6-f65c-5b8d-abde-76311b1f6b6b.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "pineapple": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/76a3e90b-e1cb-5123-941c-7cd8a16d3c23.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "olive": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/bb1061e5-1899-57ee-ba82-072cbe768c14.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sunflower": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/97339f06-c816-55cb-a169-7bd04114588e.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "toothpaste": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/ae593292-5d7c-5ae8-8e2d-a47e4be63923.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ }
+}

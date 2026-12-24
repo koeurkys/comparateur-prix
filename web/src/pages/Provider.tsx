@@ -4,7 +4,6 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, type Attributes, type Basis, type Criterion, type Offer, type Provider } from "../api";
 import { ago, useApp, useFormat } from "../context";
-import { Picture, tradePicture, tradeTone } from "../pictures";
 import { Dialog, Empty, ErrorText, Loading, useAction } from "../ui";
 import { LoginRequired } from "./Account";
 import { BASIS, formatDuration, useTrades } from "./Services";
@@ -30,7 +29,6 @@ export function ProviderPage() {
   const p = query.data.provider;
   return (
     <>
-      {!p.photos.length && p.trades[0] && <div className={`product-image banner-image ${tradeTone(p.trades[0].familyId ?? p.trades[0].id)}`}><Picture name={tradePicture(p.trades[0].icon)} size={140} /></div>}
       {p.photos.length > 0 && <div className="gallery" tabIndex={0} role="group" aria-label="Photos">{p.photos.map((photo, i) => <figure key={photo}><img src={`/api/photos/${photo}`} alt={`${p.name}, photo ${i + 1}`} loading={i ? "lazy" : undefined} />
         {p.canEdit && <button className="icon-btn" aria-label={`Retirer la photo ${i + 1}`} onClick={() => removePhoto.mutate(photo)}><Trash2 size={18} /></button>}</figure>)}</div>}
       <section>

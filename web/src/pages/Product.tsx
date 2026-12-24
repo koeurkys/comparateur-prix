@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Product, type Store, type Unit } from "../api";
 import { formatKm, formatPack, unitLabel, useApp, useFormat } from "../context";
 import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, useAction } from "../ui";
+import { hasProductPhoto } from "../photos";
 import { AddToListDialog, ProductRow } from "../ProductCard";
 import { LoginRequired } from "./Account";
 import { PriceHistory } from "./History";
@@ -27,7 +28,7 @@ export function ProductPage() {
   return (
     <>
       <div className="product-head">
-        <ProductImage product={product} promo={best?.promo} />
+        <figure><ProductImage product={product} promo={best?.promo} />{!product.imageUrl && hasProductPhoto(product.name) && <figcaption className="muted">Photo d'illustration</figcaption>}</figure>
         <div className="product-title">
           <div><h1>{product.name}</h1>
             <p className="muted">{[product.brand, formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>
