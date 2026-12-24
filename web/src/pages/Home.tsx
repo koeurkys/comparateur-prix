@@ -15,7 +15,7 @@ const SMALL_PRICE = 500;
 export function HomePage() {
   const { user, config, settings } = useApp();
   const f = useFormat();
-  const offers = useProducts({ promoOnly: true, sort: "discount" });
+  const offers = useProducts({ promoOnly: true, sort: "discount" }, 60);
   const small = useProducts({ maxPrice: SMALL_PRICE, sort: "price" });
   const aisles = config.categories.filter((c) => c.products > 0);
   const trades = popularTrades(useTrades().data?.families ?? []);
@@ -44,7 +44,7 @@ export function HomePage() {
           </div>
         </section>
       )}
-      <Shelf title="Promotions du moment" to="/recherche?promoOnly=true&sort=discount" query={offers} />
+      <Shelf title="Promotions du moment" to="/recherche?promoOnly=true&sort=discount" query={offers} pick={varied} />
       <section>
         <div className="section-head"><h2>Professionnels</h2><Link to="/services">Tout voir</Link></div>
         <div className="trade-grid">{trades.slice(0, 6).map((t) => <TradeTile key={t.id} trade={t} />)}</div>
@@ -64,9 +64,22 @@ export function HomePage() {
   );
 }
 
-function useProducts(filters: Record<string, string | number | boolean>) {
+/** Trois offres au plus par magasin, et une seule teinte ou taille d'un même article. */
+function varied(products: Product[]) {
+  const perStore = new Map<number, number>(), seen = new Set<string>();
+  return products.filter((p) => {
+    const store = p.prices.find((x) => x.current)?.storeId ?? 0;
+    const article = `${p.brand} ${p.name.split(" ").slice(0, 2).join(" ")}`.toLowerCase();
+    if ((perStore.get(store) ?? 0) >= 3 || seen.has(article)) return false;
+    perStore.set(store, (perStore.get(store) ?? 0) + 1);
+    seen.add(article);
+    return true;
+  });
+}
+
+function useProducts(filters: Record<string, string | number | boolean>, limit = 10) {
   const { place } = useApp();
-  return useQuery({ queryKey: ["products", "shelf", place, filters], queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, ...filters, limit: 10 } }) });
+  return useQuery({ queryKey: ["products", "shelf", place, filters, limit], queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, ...filters, limit } }) });
 }
 
 function CategoryShelf({ slug, name }: { slug: string; name: string }) {
@@ -74,13 +87,13 @@ function CategoryShelf({ slug, name }: { slug: string; name: string }) {
 }
 
 /** Une étagère de produits qui défile. Vide, elle ne s'affiche pas. */
-function Shelf({ title, to, query }: { title: string; to: string; query: ReturnType<typeof useProducts> }) {
+function Shelf({ title, to, query, pick = (p) => p }: { title: string; to: string; query: ReturnType<typeof useProducts>; pick?: (products: Product[]) => Product[] }) {
   if (query.data && !query.data.products.length) return null;
   return (
     <section>
       <div className="section-head"><h2>{title}</h2><Link to={to}>Tout voir</Link></div>
       {query.isPending ? <Loading /> : query.error ? <ErrorText error={query.error} />
-        : <div className="rail shelf">{query.data.products.map((p) => <ProductRow key={p.id} product={p} />)}</div>}
+        : <div className="rail shelf">{pick(query.data.products).slice(0, 10).map((p) => <ProductRow key={p.id} product={p} />)}</div>}
     </section>
   );
 }
