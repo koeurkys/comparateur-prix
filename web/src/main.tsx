@@ -1,6 +1,7 @@
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
+import "@fontsource/inter/latin-800.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BriefcaseBusiness, House, ListChecks, MapPinned, Search, UserRound } from "lucide-react";
 import { Component, lazy, type ReactNode, StrictMode, Suspense, useEffect } from "react";

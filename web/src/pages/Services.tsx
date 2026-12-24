@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Basis, type Offer, type ProviderResult, type Trade, type TradeFamily, type TradeResults } from "../api";
 import { ago, useApp, useFormat } from "../context";
+import { Picture, tradePicture, tradeTone } from "../pictures";
 import { Dialog, Empty, ErrorText, Loading } from "../ui";
 
 const ICONS: Record<string, typeof Check> = {
@@ -44,6 +45,12 @@ export function ServicePrice({ price, outdated }: { price: ProviderResult["price
     : <span className="price"><span>{price.minimum && <small>À partir de </small>}<b>{f.money(price.amount)}</b> {BASIS[price.basis].suffix && <small>{BASIS[price.basis].suffix}</small>}</span></span>;
 }
 
+/** La couleur suit la famille de métiers, pour s'y retrouver d'un écran à l'autre. */
+export const TradeTile = ({ trade }: { trade: Trade }) => (
+  <Link className={`trade-tile ${tradeTone(trade.familyId ?? trade.id)}`} to={`/services/${trade.slug}`}>{trade.name}
+    {!!trade.providers && <small>{trade.providers} pro{trade.providers > 1 ? "s" : ""}</small>}<Picture name={tradePicture(trade.icon)} size={76} /></Link>
+);
+
 export function ServicesPage() {
   const [q, setQ] = useState("");
   const query = useTrades();
@@ -60,7 +67,7 @@ export function ServicesPage() {
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Coiffeur, plombier, photographe…" aria-label="Métier" /></div>
       </section>
       {families.map((f) => <section key={f.id}><h2>{f.name}</h2>
-        <div className="tiles">{f.trades.map((t) => <Link key={t.id} className="pill" to={`/services/${t.slug}`}><TradeIcon icon={t.icon} size={20} />{t.name}{!!t.providers && <span className="muted">{t.providers}</span>}</Link>)}</div></section>)}
+        <div className="trade-grid">{f.trades.map((t) => <TradeTile key={t.id} trade={t} />)}</div></section>)}
       {!families.length && <Empty title="Aucun métier trouvé"><p>Vérifiez l'orthographe. Les professionnels peuvent ajouter leur métier depuis leur fiche.</p></Empty>}
       <nav className="menu" aria-label="Professionnels"><Link to="/ma-fiche"><BriefcaseBusiness size={24} aria-hidden />Vous êtes professionnel ? Présentez vos tarifs<ChevronRight className="chevron" size={20} aria-hidden /></Link></nav>
     </>
@@ -131,13 +138,13 @@ export function TradePage() {
 
 function ProviderCard({ provider: p, trade, picked, onPick }: { provider: ProviderResult; trade: Trade; picked: boolean; onPick: () => void }) {
   return (
-    <div className="provider-card">
+    <div className="product-card provider-card">
       <Link to={`/pro/${p.id}`} className="product-row">
-        <div className="product-image">{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <TradeIcon icon={trade.icon} size={44} />}</div>
+        <div className={`product-image ${p.photoId ? "" : tradeTone(trade.familyId ?? trade.id)}`}>{p.photoId ? <img src={`/api/photos/${p.photoId}`} alt="" loading="lazy" /> : <Picture name={tradePicture(trade.icon)} size={112} />}</div>
+        <div className="card-text"><ServicePrice price={p.price} outdated={p.tier === "outdated"} />
         <strong>{p.name}</strong>
-        <ServicePrice price={p.price} outdated={p.tier === "outdated"} />
         <span className="muted">{p.matching} formule{p.matching > 1 ? "s" : ""}{p.address && `, ${p.address}`}</span>
-        <span className="muted">Mis à jour {ago(p.confirmedAt)}</span>
+        <span className="muted">Mis à jour {ago(p.confirmedAt)}</span></div>
       </Link>
       <button className="pick" aria-pressed={picked} aria-label={`Comparer ${p.name}`} title="Comparer" onClick={onPick}><span>{picked ? <Check size={20} /> : <Plus size={20} />}</span></button>
     </div>
