@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Car, ChevronRight, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { BriefcaseBusiness, Car, ChevronRight, LogOut, ShieldCheck, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type User } from "../api";
@@ -46,6 +46,8 @@ export function AccountPage() {
       {user ? <p className="muted">{user.email}</p> : <><p className="muted">Un compte sert à créer des listes, à les partager et à signaler des prix. La recherche reste libre.</p><AuthForm /></>}
       <div className="menu">
         {user?.role === "admin" && <Link to="/releves"><ShieldCheck size={24} aria-hidden />Prix à vérifier<ChevronRight className="chevron" size={20} aria-hidden /></Link>}
+        {user?.role === "admin" && <Link to="/metiers"><Tags size={24} aria-hidden />Métiers et critères<ChevronRight className="chevron" size={20} aria-hidden /></Link>}
+        <Link to="/ma-fiche"><BriefcaseBusiness size={24} aria-hidden />Ma fiche professionnelle<ChevronRight className="chevron" size={20} aria-hidden /></Link>
         <details><summary><Car size={24} aria-hidden />Position et trajets<ChevronRight className="chevron" size={20} aria-hidden /></summary>
           <form className="form" onSubmit={(e) => e.preventDefault()}>
             <p className="muted">Votre position sert à calculer les distances. Elle est arrondie et n'est pas enregistrée.</p>
@@ -58,7 +60,7 @@ export function AccountPage() {
       </div>
       <ErrorText error={logout.error} />
       {closing && <Dialog title="Supprimer votre compte ?" onClose={() => setClosing(false)}><form className="form" onSubmit={(e) => { e.preventDefault(); remove.mutate(undefined); }}>
-        <p>Cette action est définitive. Vos listes seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
+        <p>Cette action est définitive. Vos listes et votre fiche professionnelle seront effacées. Les prix que vous avez signalés resteront, sans votre nom.</p><label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><ErrorText error={remove.error} /><button className="btn danger" disabled={remove.isPending}>Supprimer définitivement</button></form></Dialog>}
     </div>
   );
 }

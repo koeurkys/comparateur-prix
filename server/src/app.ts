@@ -13,6 +13,7 @@ import * as catalog from "./catalog.js";
 import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
 import * as lists from "./lists.js";
+import { registerServices } from "./services/routes.js";
 import { compareSellers } from "./sellers.js";
 import { reviewPrice, submitPrice } from "./prices/ingest.js";
 
@@ -61,8 +62,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   await app.register(cookie);
   if (options.rateLimit ?? true) await app.register(rateLimit, {
     max: 300, timeWindow: "1 minute",
-    // Les fichiers de l'interface ne comptent pas : plusieurs personnes partagent souvent la même adresse.
-    allowList: (req) => !req.url.startsWith("/api/"),
+    // Les fichiers de l'interface et les photos ne comptent pas : plusieurs personnes partagent souvent la même adresse.
+    allowList: (req) => !req.url.startsWith("/api/") || (req.method === "GET" && req.url.startsWith("/api/photos/")),
   });
   const strict = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
   const writes = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
@@ -133,10 +134,12 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     const [region, areas, categories, brands, demo] = await Promise.all([
       db.query(`SELECT code, name, currency, currency_decimals AS "currencyDecimals", timezone,
                   travel_cost_per_km AS "travelCostPerKm" FROM regions ORDER BY id LIMIT 1`),
-      db.query("SELECT area AS name, count(*) AS stores FROM stores GROUP BY area ORDER BY count(*) DESC, area"),
+      db.query(`SELECT area AS name, count(*) FILTER (WHERE store) AS stores FROM
+                  (SELECT area, true AS store FROM stores UNION ALL SELECT area, false FROM providers WHERE NOT hidden) a
+                GROUP BY area ORDER BY count(*) DESC, area`),
       db.query("SELECT slug, name, (SELECT count(*) FROM products p WHERE p.category_id = c.id) AS products FROM categories c ORDER BY position"),
       db.query("SELECT DISTINCT brand FROM products WHERE brand <> '' ORDER BY brand LIMIT 500"),
-      db.query("SELECT EXISTS (SELECT 1 FROM stores WHERE is_demo) AS demo"),
+      db.query("SELECT EXISTS (SELECT 1 FROM stores WHERE is_demo) OR EXISTS (SELECT 1 FROM providers WHERE is_demo) AS demo"),
     ]);
     return {
       region: region.rows[0], areas: areas.rows, categories: categories.rows,
@@ -262,6 +265,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     cache.clear();
     return { ok: true };
   });
+
+  registerServices(app, db, cache, { strict, writes });
 
   // --- Listes ---
   app.get("/api/lists", async (req) => ({ lists: await lists.myLists(db, auth.requireUser(req).id) }));

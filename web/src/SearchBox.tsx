@@ -29,7 +29,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
   return (
     <form className={`search ${className}`} role="search" onSubmit={submit}>
       <Search size={22} aria-hidden />
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Riz, café, code-barres…" aria-label="Produit, marque ou code-barres" enterKeyHint="search" />
+      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Riz, coiffeur, code-barres…" aria-label="Produit, marque ou code-barres" enterKeyHint="search" />
     </form>
   );
 }

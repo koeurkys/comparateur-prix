@@ -245,3 +245,58 @@ it("compare les enseignes et retrouve toutes leurs offres", async () => {
   expect(await search("")).toBe(5);
   expect(await search("&promoOnly=true")).toBe(1);
 });
+
+describe("prestations", () => {
+  const familyId = async () => (await call("GET", "/api/trades")).body.families.find((f: any) => f.slug === "loisirs").id as number;
+  const profile = { name: "Atelier", area: "Tahaa", description: "", address: "", phone: "" };
+
+  it("un métier et ses critères s'ajoutent sans toucher au code", async () => {
+    const admin = await signUp(true), pro = await signUp();
+    const { id: tradeId } = (await call("POST", "/api/trades", { name: "Loueur de vélos", familyId: await familyId() }, pro)).body;
+    // Proposé par un professionnel : utilisable sur sa fiche, invisible du public avant accord.
+    expect((await call("GET", "/api/trades/loueur-de-velos")).status).toBe(404);
+    expect((await call("POST", `/api/admin/trades/${tradeId}/approve`, {}, pro)).status).toBe(403);
+    await call("POST", `/api/admin/trades/${tradeId}/approve`, {}, admin);
+    const criterion = (await call("POST", `/api/admin/trades/${tradeId}/criteria`, { name: "Vélo", kind: "choice", options: ["Ville", "Électrique"] }, admin)).body.id;
+
+    const providerId = (await call("POST", "/api/providers", profile, pro)).body.id;
+    const add = (body: object, as = pro) => call("POST", `/api/providers/${providerId}/offers`, { tradeId, basis: "day", ...body }, as);
+    expect((await add({ name: "Vélo de ville", amount: 1500, attributes: { [criterion]: ["Ville"] } })).status).toBe(201);
+    expect((await add({ name: "Vélo électrique", amount: 3500, attributes: { [criterion]: ["Électrique"] } })).status).toBe(201);
+    expect((await add({ name: "Fusée", amount: 1, attributes: { [criterion]: ["Fusée"] } })).status).toBe(400);
+    expect((await add({ name: "Intrus", amount: 1 }, await signUp())).status).toBe(404);
+
+    const prices = async (query = "") => (await call("GET", `/api/trades/loueur-de-velos?area=Tahaa${query}`)).body.providers.map((p: any) => p.price);
+    expect(await prices()).toEqual([{ amount: 1500, basis: "day", minimum: true }]);
+    expect(await prices(`&criteria=${encodeURIComponent(JSON.stringify({ [criterion]: "Électrique" }))}`)).toEqual([{ amount: 3500, basis: "day", minimum: false }]);
+    expect((await call("GET", "/api/trades/loueur-de-velos?criteria=zut")).status).toBe(400);
+  });
+
+  it("garde l'historique d'un tarif et ne montre pas une fiche masquée", async () => {
+    const admin = await signUp(true), pro = await signUp();
+    const providerId = (await call("POST", "/api/providers", profile, pro)).body.id;
+    expect((await call("POST", "/api/providers", profile, pro)).status).toBe(409);
+    const tradeId = (await call("GET", "/api/trades")).body.families[0].trades[0].id;
+    const body = { tradeId, name: "Coupe", basis: "fixed", amount: 3000 };
+    const offerId = (await call("POST", `/api/providers/${providerId}/offers`, body, pro)).body.id;
+    await call("PATCH", `/api/offers/${offerId}`, { ...body, name: "Coupe courte" }, pro);
+    await call("PATCH", `/api/offers/${offerId}`, { ...body, amount: 3500 }, pro);
+    expect((await db.query("SELECT amount FROM offer_prices WHERE offer_id = $1 ORDER BY observed_at", [offerId])).rows.map((r) => r.amount)).toEqual([3000, 3500]);
+    await call("POST", `/api/admin/providers/${providerId}/visibility`, { hidden: true }, admin);
+    expect((await call("GET", `/api/providers/${providerId}`)).status).toBe(404);
+    expect((await call("GET", `/api/providers/${providerId}`, undefined, pro)).body.provider.canEdit).toBe(true);
+  });
+
+  it("n'accepte que de vraies photos JPEG, envoyées par le propriétaire", async () => {
+    const pro = await signUp();
+    const providerId = (await call("POST", "/api/providers", profile, pro)).body.id;
+    const send = (payload: Buffer, as: Client) => app.inject({ method: "POST", url: `/api/providers/${providerId}/photos`, payload, headers: { "content-type": "image/jpeg", authorization: `Bearer ${as.token}` } });
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
+    expect((await send(Buffer.from("<script>".repeat(30)), pro)).statusCode).toBe(400);
+    expect((await send(jpeg, await signUp())).statusCode).toBe(404);
+    expect((await send(Buffer.concat([jpeg, Buffer.alloc(600_000)]), pro)).statusCode).toBe(413);
+    const photo = (await send(jpeg, pro)).json().id;
+    const res = await app.inject(`/api/photos/${photo}`);
+    expect([res.statusCode, res.headers["content-type"], res.rawPayload.equals(jpeg)]).toEqual([200, "image/jpeg", true]);
+  });
+});

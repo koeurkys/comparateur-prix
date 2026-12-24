@@ -82,6 +82,8 @@ export function useFormat() {
         const value = Number(input.replace(/\s/g, "").replace(",", "."));
         return input.trim() && Number.isFinite(value) ? Math.round(value * 10 ** decimals) : null;
       },
+      /** Montant tel qu'on le saisit, sans devise ni espaces. */
+      editMoney: (minor: number) => String(minor / 10 ** decimals).replace(".", ","),
       date: (iso: string) => date.format(new Date(iso)),
       shortDate: (iso: string | number) => shortDate.format(new Date(iso)),
       dateTime: (iso: string) => dateTime.format(new Date(iso)),
