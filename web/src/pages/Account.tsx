@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BriefcaseBusiness, Car, ChevronRight, KeyRound, LogOut, ShieldCheck, Tags, Trash2 } from "lucide-react";
+import { Bell, BriefcaseBusiness, CalendarDays, Car, ChevronRight, KeyRound, LogOut, ShieldCheck, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type User } from "../api";
 import { useApp, useFormat } from "../context";
+import { useNotifications } from "./Follow";
+import { disablePush } from "../push";
 import { Dialog, ErrorText, useAction } from "../ui";
 
 export function LoginRequired({ reason }: { reason: string }) {
@@ -29,6 +31,7 @@ export function AuthForm() {
 }
 
 export function AccountPage() {
+  const unread = useNotifications().data?.unread;
   const { user, position, locate, forgetPosition, settings, updateSettings } = useApp();
   const f = useFormat();
   const client = useQueryClient();
@@ -40,16 +43,18 @@ export function AccountPage() {
   const [passwords, setPasswords] = useState({ current: "", password: "" });
   const change = useAction(() => api("/me/password", { body: passwords }), [], () => { setPasswords({ current: "", password: "" }); setChanging("done"); });
   // Sur un appareil partagé, rien du compte précédent ne doit rester en mémoire.
-  const signedOut = () => { client.removeQueries({ predicate: (q) => ["lists", "list", "basket", "reviews"].includes(String(q.queryKey[0])) }); client.setQueryData(["me"], { user: null }); };
-  const logout = useAction(() => api("/auth/logout", { method: "POST" }), [], signedOut);
+  const signedOut = () => { client.removeQueries({ predicate: (q) => ["lists", "list", "basket", "reviews", "follows", "notifications"].includes(String(q.queryKey[0])) }); client.setQueryData(["me"], { user: null }); };
+  const logout = useAction(async () => { await disablePush().catch(() => {}); await api("/auth/logout", { method: "POST" }); }, [], signedOut);
   const remove = useAction(() => api("/me/delete", { body: { password } }), [], () => { setClosing(false); signedOut(); });
   return (
     <div className="narrow">
       <h1>{user ? `Bonjour ${user.displayName}` : "Bienvenue"}</h1>
-      {user ? <p className="muted">{user.email}</p> : <><p className="muted">Un compte sert à créer des listes, à les partager et à signaler des prix. La recherche reste libre.</p><AuthForm /></>}
+      {user ? <p className="muted">{user.email}</p> : <><p className="muted">Un compte sert à créer des listes, à les partager, à suivre des prix et à en signaler. La recherche reste libre.</p><AuthForm /></>}
       <div className="menu">
         {user?.role === "admin" && <Link to="/releves"><ShieldCheck size={24} aria-hidden />Prix à vérifier<ChevronRight className="chevron" size={20} aria-hidden /></Link>}
         {user?.role === "admin" && <Link to="/metiers"><Tags size={24} aria-hidden />Métiers et critères<ChevronRight className="chevron" size={20} aria-hidden /></Link>}
+        <Link to="/suivi"><Bell size={24} aria-hidden />Prix suivis et alertes{!!unread && <span className="count">{unread}<span className="sr"> nouvelles</span></span>}<ChevronRight className="chevron" size={20} aria-hidden /></Link>
+        <Link to="/calendrier"><CalendarDays size={24} aria-hidden />Calendrier des fêtes<ChevronRight className="chevron" size={20} aria-hidden /></Link>
         <Link to="/ma-fiche"><BriefcaseBusiness size={24} aria-hidden />Ma fiche professionnelle<ChevronRight className="chevron" size={20} aria-hidden /></Link>
         <details><summary><Car size={24} aria-hidden />Position et trajets<ChevronRight className="chevron" size={20} aria-hidden /></summary>
           <form className="form" onSubmit={(e) => e.preventDefault()}>

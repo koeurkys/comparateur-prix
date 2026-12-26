@@ -68,6 +68,13 @@ export interface Review {
   productName: string; brand: string; storeName: string; source: string; currentAmount: number | null;
 }
 
+export interface Follow { productId: number; area: string; target: number | null; product: Product }
+export interface Notifications {
+  notifications: { id: number; kind: "drop" | "rise" | "event"; title: string; body: string; url: string; createdAt: string; read: boolean }[];
+  unread: number; remindEvents: boolean;
+}
+export interface AppEvent { key: string; id: number | null; name: string; startsOn: string; endsOn: string | null }
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }

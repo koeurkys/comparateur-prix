@@ -11,6 +11,9 @@ Application pour rechercher un produit, comparer son prix entre les magasins de 
 - Listes de courses partagées et synchronisées
 - Estimation du panier dans un magasin ou réparti sur plusieurs, trajets compris si on le souhaite
 - Carte des magasins et distances
+- Lecture d'un code-barres avec l'appareil photo
+- Suivi d'un prix : une alerte dans l'application, et sur l'appareil si la personne l'accepte, quand un prix vérifié baisse ou atteint le montant voulu
+- Calendrier des fêtes, avec un rappel deux semaines avant
 
 La suite est décrite dans les [issues](../../issues), une par fonctionnalité.
 
@@ -49,6 +52,8 @@ La base de test se crée une fois : `docker compose exec db createdb -U prix pri
 L'annuaire des professionnels vient du [Répertoire des entreprises de l'ISPF](https://www.data.gouv.fr/datasets/repertoire-des-entreprises) (licence ODbL). Il se met à jour tout seul chaque semaine, sauf si `COMPANIES_IMPORT` vaut `false`.
 
 La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
+
+Les alertes sont contrôlées toutes les dix minutes, quand le service est éveillé. Les clés des notifications se créent toutes seules, il n'y a rien à régler. Les dates fixées chaque année, comme les soldes, s'ajoutent sur la page du calendrier avec un compte administrateur.
 
 Les prix d'Ecash, d'Adopt, de TESA et de Tahiti Ménager sont lus sur leurs sites, sans IA, en suivant leur `robots.txt` : une page toutes les deux secondes, ou toutes les dix pour Tahiti Ménager qui le demande. Une page est relue chaque jour, tous les deux jours pour TESA et tous les quatre pour Tahiti Ménager (`every` dans `sites.ts`). `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`.
 
