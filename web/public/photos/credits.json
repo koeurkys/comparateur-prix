@@ -1036,5 +1036,67 @@
   "license": "CC BY 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
   "author": "Donar Reiskoffer"
+ },
+ "chips": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/2a68a5da-5c31-5527-8322-6d4f97e38b27.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "rosemary": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/73e43d7a-c0f0-566c-9763-d5d8d2e21928.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "marseille": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b4eb09a1-88cb-5d84-9062-76b162d0eeae.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bodymist": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/99efdbb1-984b-562b-b307-22b05bf9e68c.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "driedherbs": {
+  "page": "https://commons.wikimedia.org/wiki/File:Bonenkruid-spice.jpg",
+  "license": "CC BY-SA 1.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/1.0",
+  "author": "Photo: User:Henna"
+ },
+ "hdmi": {
+  "page": "https://commons.wikimedia.org/wiki/File:Computer_HDMI_cable_(2026).jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Gpkp"
+ },
+ "sdcard": {
+  "page": "https://commons.wikimedia.org/wiki/File:32GB_SDCard,_16GB_microSDCard,_and_adapter.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Lomrjyo"
+ },
+ "lightningcable": {
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_Lightning_Cable_End_(48727307142).jpg",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "author": "brett jordan"
+ },
+ "spread": {
+  "page": "https://commons.wikimedia.org/wiki/File:Boerinneke_Crunchy.JPG",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Queeste"
+ },
+ "sugartart": {
+  "page": "https://commons.wikimedia.org/wiki/File:Tarte_au_sucre_Ain.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Rémih"
+ },
+ "nougat": {
+  "page": "https://commons.wikimedia.org/wiki/File:Almond-2190456.jpg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "author": "Hyuki"
  }
 }

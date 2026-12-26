@@ -13,15 +13,17 @@ const CATEGORIES: Record<string, { photo?: string; icon: typeof Apple }> = {
 /** Photo d'illustration d'un rayon, ou son icône s'il n'y en a pas. */
 export function CategoryPhoto({ slug, size = 32 }: { slug: string | null; size?: number }) {
   const { photo, icon: Icon } = CATEGORIES[slug ?? ""] ?? { icon: Package };
-  return photo && names.includes(photo) ? <Photo name={photo} /> : <Icon size={size} strokeWidth={1.5} aria-hidden />;
+  return photo && names.includes(photo) ? <Photo name={photo} sizes="100px" /> : <Icon size={size} strokeWidth={1.5} aria-hidden />;
 }
 /** Photo du modèle ou du type de produit. Sans correspondance sûre, l'icône du rayon : jamais la photo d'autre chose. */
-export function ProductPhoto({ product }: { product: Product }) {
+export function ProductPhoto({ product, sizes }: { product: Product; sizes?: string }) {
   const photo = photoFor(product);
   const Icon = (CATEGORIES[product.category] ?? { icon: Package }).icon;
-  return photo ? <Photo name={photo.name} /> : <Icon size={40} strokeWidth={1.25} aria-hidden />;
+  return photo ? <Photo name={photo.name} sizes={sizes} /> : <Icon size={40} strokeWidth={1.25} aria-hidden />;
 }
-export const Photo = ({ name }: { name: string }) => <img src={`/photos/${name}.webp`} alt="" loading="lazy" decoding="async" />;
+/** La version réduite suffit aux vignettes : sur un réseau lent, elles s'affichent bien plus vite. */
+export const Photo = ({ name, sizes = "(max-width: 700px) 45vw, 220px" }: { name: string; sizes?: string }) =>
+  <img src={`/photos/${name}.webp`} srcSet={`/photos/petites/${name}.webp 400w, /photos/${name}.webp 640w`} sizes={sizes} alt="" loading="lazy" decoding="async" />;
 
 interface Credit { page: string; license: string; licenseUrl: string; author?: string }
 export const useCredits = () => useQuery({ queryKey: ["photo-credits"], staleTime: Infinity, queryFn: async (): Promise<Record<string, Credit>> => (await fetch("/photos/credits.json")).json() });
