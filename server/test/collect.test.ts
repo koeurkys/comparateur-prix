@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getProduct } from "../src/catalog.js";
-import { robotsRules } from "../src/collect/robots.js";
+import { crawlDelay, robotsRules } from "../src/collect/robots.js";
 import { collectSite } from "../src/collect/run.js";
-import { packSize, SITES } from "../src/collect/sites.js";
+import { modelOf, packSize, type Site, SITES } from "../src/collect/sites.js";
 import { createPool, type Db, migrate } from "../src/db.js";
 
-const [ecash, adopt] = SITES as [typeof SITES[0], typeof SITES[0]];
+const [ecash, adopt, tesa, menager] = SITES as [Site, Site, Site, Site];
 
 const ecashPage = (product: object, currency = "XPF") => `<html><script>Shopify.currency = {"active":"${currency}","rate":"1.0"};</script>
 <script id="shopify-features" type="application/json">{"a":1}</script>
@@ -15,6 +15,17 @@ const adoptPage = (o: { name?: string; sku?: string; price?: string; list?: stri
   "@type": "Product", name: o.name ?? "Coco lada Eau de parfum 30ml", sku: o.sku ?? "3701429800093", offers: [{ "@type": "Offer", availability: `https://schema.org/${o.stock ?? "InStock"}`,
     priceSpecification: [{ price: o.price ?? "2090", priceCurrency: o.currency ?? "XPF", valueAddedTaxIncluded: true },
       ...(o.list ? [{ price: o.list, priceCurrency: "XPF", valueAddedTaxIncluded: true, priceType: "https://schema.org/ListPrice" }] : [])] }] }] })}</script>`;
+const attribute = (value: object) => JSON.stringify(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const tesaPage = (o: { name?: string; id?: string; price?: string; tracked?: number; list?: string; category?: string }) => `
+<section id="product_detail" data-product-tracking-info="${attribute({ item_id: o.id ?? "8806096108420", item_name: o.name ?? "[DB476TXS] LG Lave-vaisselle 60 cm", item_category: o.category ?? "Soin du Linge", currency: "XPF", price: o.tracked ?? 159900 })}">
+<span itemprop="price" style="display:none;">${o.price ?? "159900.0"}</span>
+<span itemprop="listPrice" class="text-danger oe_default_price ${o.list ? "" : "d-none"}"><span class="oe_currency_value">${o.list ?? "159&nbsp;900"}</span>&nbsp;XPF</span>
+<input type="hidden" class="product_id" name="product_id" value="30848">
+<li data-attribute_name="Marque" class="variant_attribute"><select><option data-value_name="LG"></option></select></li><a id="add_to_cart">Ajouter</a></section>`;
+const menagerPage = (o: { sku?: string; cls?: string; stock?: string; range?: boolean }) => `<div id="product-28034" class="product ${o.cls ?? "product_cat-lave-linges-tahiti"}"></div>
+<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "Product", name: "Lave-linge 9 kg &amp;amp; plus", sku: o.sku ?? "DB-476TXS", brand: { name: "Fisher &amp;amp; Paykel" }, offers: [o.range
+  ? { "@type": "AggregateOffer", lowPrice: "14900", highPrice: "29900" }
+  : { "@type": "Offer", availability: `https://schema.org/${o.stock ?? "InStock"}`, priceSpecification: [{ price: "124900", priceCurrency: "XPF", valueAddedTaxIncluded: true }] }] }] })}</script>`;
 
 describe("robots.txt", () => {
   it("suit la règle la plus précise et les jokers", () => {
@@ -67,11 +78,39 @@ describe("lecture des pages", () => {
     expect(() => adopt.parse(group)).toThrow();
     expect(() => adopt.parse(group + form(["3701429841157", true], ["3701429841140", true]))).toThrow();
   });
+  it("lit une fiche TESA, sa remise et sa référence", () => {
+    expect(tesa.parse(tesaPage({}))).toEqual([{ externalId: "30848", name: "LG Lave-vaisselle 60 cm (DB476TXS)", brand: "LG", gtin: "8806096108420", model: "DB476TXS", quantity: 1, unit: "piece", category: undefined, amount: 159900, regularAmount: null }]);
+    expect(tesa.parse(tesaPage({ price: "2000.0", tracked: 2500, list: "2&nbsp;500" }))).toMatchObject([{ amount: 2000, regularAmount: 2500 }]);
+    expect(() => tesa.parse(tesaPage({ price: "2000.0", tracked: 2500 }))).toThrow();
+    expect(() => tesa.parse("<html></html>")).toThrow();
+  });
+  it("ne compare pas un appareil reconditionné ou d'exposition à un neuf, ni une pièce détachée", () => {
+    expect(tesa.parse(tesaPage({ name: "[(REC)DB476TXS] LG Lave-vaisselle", price: "85900.0", list: "159&nbsp;900" }))).toMatchObject([{ name: "LG Lave-vaisselle (reconditionné, DB476TXS)", gtin: null, model: null, amount: 85900, regularAmount: null }]);
+    expect(tesa.parse(tesaPage({ name: "[TQ55LS] LG TV, prix modèle d'expo" }))).toMatchObject([{ gtin: null, model: null }]);
+    expect(tesa.parse(tesaPage({ category: "Services SAV" }))).toEqual([]);
+    // Marque contredite par le nom, code-barres incomplet.
+    expect(tesa.parse(tesaPage({ name: "[BS-100] BLUESOUND Caisson", id: "720389016158" }))).toMatchObject([{ brand: "", gtin: null }]);
+  });
+  it("lit une fiche Tahiti Ménager et ignore une plage de prix", () => {
+    expect(menager.parse(menagerPage({}))).toMatchObject([{ externalId: "28034", name: "Lave-linge 9 kg & plus (DB-476TXS)", brand: "Fisher & Paykel", model: "DB476TXS", quantity: 1, unit: "piece", amount: 124900, category: undefined }]);
+    expect(menager.parse(menagerPage({ sku: "WAN24209FR", cls: "product_cat-mobilier-metal-tahiti", stock: "OutOfStock" }))).toMatchObject([{ model: "WAN24209FR", amount: null, category: "maison" }]);
+    expect(menager.parse(menagerPage({ range: true }))).toEqual([]);
+  });
+  it("tire une référence comparable de la mention du magasin", () => {
+    expect(["FC9333/09 - FC9331", "HDPW-5618 D", "480916", "PIEDESTAL 70cm", "S5100"].map(modelOf)).toEqual(["FC933309", "HDPW5618", null, null, null]);
+  });
   it("compte un coffret à la pièce", () => {
     expect(packSize("Lait 1,5 L")).toEqual({ quantity: 1500, unit: "ml" });
     expect(packSize("Coffret eau de parfum 30 ml")).toEqual({ quantity: 1, unit: "piece" });
     expect(packSize("Parfum 30 ml + gel 250 ml")).toEqual({ quantity: 1, unit: "piece" });
     expect(packSize("Pinceau 102")).toEqual({ quantity: 1, unit: "piece" });
+  });
+});
+
+describe("rythme demandé", () => {
+  it("suit l'attente du groupe qui concerne le robot", () => {
+    expect(crawlDelay("User-agent: *\nAllow: /\nCrawl-delay: 10\n", "bot")).toBe(10_000);
+    expect(crawlDelay("User-agent: autre\nCrawl-delay: 10\n\nUser-agent: *\nDisallow:", "bot")).toBe(0);
   });
 });
 
@@ -172,5 +211,18 @@ describe("collecte", () => {
     for (let day = 0; day < 2; day++) { await tomorrow(); await run(); }
     expect((await db.query("SELECT count(*)::int AS n FROM price_observations WHERE status = 'quarantined'")).rows[0].n).toBe(1);
     expect((await prices())[0]!.amount).toBe(2090);
+  });
+  it("réunit un même appareil vendu par deux magasins, sans mêler les noms", async () => {
+    const t = "https://www.tesa.pf", m = "https://www.tahitimenager.pf";
+    Object.assign(pages, {
+      [`${t}/robots.txt`]: "User-agent: *", [`${t}/sitemap.xml`]: `<loc>${t}/shop</loc><loc>${t}/shop/lave-1</loc>`, [`${t}/shop/lave-1`]: tesaPage({}),
+      [`${m}/robots.txt`]: "User-agent: *\nCrawl-delay: 10", [`${m}/sitemap_index.xml`]: `<loc>${m}/product-sitemap.xml</loc>`, [`${m}/product-sitemap.xml`]: `<loc>${m}/produit/lave/</loc>`,
+      [`${m}/produit/lave/`]: menagerPage({ sku: "DB476TXS" }).replace("Fisher &amp;amp; Paykel", "LG"),
+    });
+    // Le magasin sans code-barres passe en premier : l'autre complète la fiche.
+    for (const site of [menager, tesa, tesa, menager]) { await collectSite(db, site, { fetch: fake, delayMs: 0 }); await db.query("UPDATE collected_pages SET checked_at = checked_at - interval '5 days'"); }
+    const products = (await db.query("SELECT id, name, gtin, model FROM products WHERE model IS NOT NULL")).rows;
+    expect(products).toMatchObject([{ gtin: "8806096108420", model: "DB476TXS", name: "LG Lave-vaisselle 60 cm (DB476TXS)" }]);
+    expect((await getProduct(db, products[0].id, null)).prices.map((p) => [p.storeName, p.amount])).toEqual([["Tahiti Ménager, boutique en ligne", 124900], ["TESA, boutique en ligne", 159900]]);
   });
 });

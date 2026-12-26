@@ -50,7 +50,9 @@ L'annuaire des professionnels vient du [Répertoire des entreprises de l'ISPF](h
 
 La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au démarrage suivant (`false`).
 
-Les prix d'Ecash et d'Adopt sont lus sur leurs sites, sans IA : une page toutes les deux secondes, chacune une fois par jour, en suivant leur `robots.txt`. `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`. La collecte avance seulement quand le service est éveillé, et reprend où elle s'était arrêtée.
+Les prix d'Ecash, d'Adopt, de TESA et de Tahiti Ménager sont lus sur leurs sites, sans IA, en suivant leur `robots.txt` : une page toutes les deux secondes, ou toutes les dix pour Tahiti Ménager qui le demande. Une page est relue chaque jour, tous les deux jours pour TESA et tous les quatre pour Tahiti Ménager (`every` dans `sites.ts`). `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`.
+
+La collecte avance seulement quand le service est éveillé, et reprend où elle s'était arrêtée. Comme l'offre gratuite de Render l'endort sans visite, `.github/workflows/collecte.yml` le garde éveillé 75 minutes chaque nuit.
 
 L'offre gratuite de Render met le service en veille : la première visite peut prendre environ une minute.
 

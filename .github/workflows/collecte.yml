@@ -1,0 +1,22 @@
+name: Collecte de la nuit
+# Render endort le service gratuit après quinze minutes sans visite, ce qui arrête la lecture des prix.
+on:
+  schedule:
+    - cron: "17 10 * * *" # 0 h 17 à Tahiti
+  workflow_dispatch:
+permissions: {}
+concurrency: collecte
+jobs:
+  eveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Garder le service éveillé 75 minutes
+        run: |
+          reussis=0
+          for i in $(seq 1 9); do
+            if curl -fsS --max-time 120 --retry 2 https://comparateur-prix-4pcm.onrender.com/api/health; then reussis=$((reussis + 1)); fi
+            [ "$i" = 9 ] || sleep 560
+          done
+          # Un échec isolé ne compte pas : seul un service resté injoignable doit se voir.
+          [ "$reussis" -ge 5 ]
