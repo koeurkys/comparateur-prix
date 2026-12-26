@@ -3,7 +3,8 @@ import { ChevronRight, MapPinned, ScanBarcode } from "lucide-react";
 import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp, useFormat } from "../context";
-import { CategoryPhoto, Photo, photoFor } from "../photos";
+import { photoFor } from "../photo-rules";
+import { CategoryPhoto, Photo } from "../photos";
 import { ProductRow } from "../ProductCard";
 import { SearchBox } from "../SearchBox";
 import { ErrorText, Loading } from "../ui";
@@ -59,7 +60,7 @@ export function HomePage() {
         <Link to="/magasins"><MapPinned size={24} aria-hidden />Voir les magasins sur la carte<ChevronRight className="chevron" size={20} aria-hidden /></Link>
         <Link to="/produit/nouveau"><ScanBarcode size={24} aria-hidden />Ajouter un produit<ChevronRight className="chevron" size={20} aria-hidden /></Link>
       </nav>
-      <p className="muted">Certaines photos servent d'illustration et ne montrent pas le produit exact. Elles viennent de Wikimedia Commons, libres de droits (CC0).</p>
+      <p className="muted">Certaines photos servent d'illustration et ne montrent pas le produit exact. <Link to="/photos-credits">Auteurs des photos</Link></p>
     </>
   );
 }
@@ -69,7 +70,7 @@ function varied(products: Product[]) {
   const stores = new Map<number, Product[]>(), pictures = new Set<string>();
   for (const p of products) {
     const store = p.prices.find((x) => x.current)?.storeId ?? 0;
-    const picture = p.imageUrl ?? photoFor(p) ?? p.category;
+    const picture = p.imageUrl ?? photoFor(p)?.name ?? p.category;
     const offers = stores.get(store) ?? [];
     if (offers.length >= 3 || pictures.has(picture)) continue;
     pictures.add(picture);

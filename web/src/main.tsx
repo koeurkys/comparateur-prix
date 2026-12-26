@@ -14,6 +14,7 @@ import { AccountPage } from "./pages/Account";
 import { EventsPage, FollowPage, useNotifications } from "./pages/Follow";
 import { HomePage } from "./pages/Home";
 import { JoinPage, ListPage, ListsPage } from "./pages/Lists";
+import { PhotoCreditsPage } from "./pages/PhotoCredits";
 import { NewProductPage, ProductPage } from "./pages/Product";
 import { MyProviderPage, ProviderPage } from "./pages/Provider";
 import { ComparePage, ServicesPage, TradePage } from "./pages/Services";
@@ -86,6 +87,7 @@ function Shell() {
             <Route path="/compte" element={<AccountPage />} />
             <Route path="/suivi" element={<FollowPage />} />
             <Route path="/calendrier" element={<EventsPage />} />
+            <Route path="/photos-credits" element={<PhotoCreditsPage />} />
             <Route path="/releves" element={<ReviewsPage />} />
             <Route path="*" element={<Empty title="Cette page n'existe pas"><Link className="btn primary" to="/">Revenir à l'accueil</Link></Empty>} />
           </Routes>
