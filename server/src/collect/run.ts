@@ -76,10 +76,19 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
   };
   const pages = new Set<string>();
   const add = (urls: string[]) => { for (const url of urls) if (site.isProduct(url) && canVisit(url)) pages.add(url); };
-  const index = await locations(site.sitemap);
-  add(index);
-  for (const map of index.filter(site.isSitemap)) add(await locations(map));
-  if (!pages.size || pages.size < known.total / 2) throw new Error(`Plan du site incomplet : ${pages.size} pages, contre ${known.total} connues.`);
+  if (site.sitemap) {
+    const index = await locations(site.sitemap);
+    add(index);
+    for (const map of index.filter((url) => site.isSitemap?.(url))) add(await locations(map));
+  }
+  for (const url of site.listings ?? []) {
+    if (!canVisit(url)) throw new Error(`Interdit par robots.txt : ${url}`);
+    await wait(delayMs, signal);
+    const html = await get(url).catch((err) => { throw refusal(err); });
+    add([...html.matchAll(/\bhref=["']([^"'#]+)["']/g)].map((m) => URL.parse(decode(m[1]!), url)?.href ?? ""));
+  }
+  add(site.pages ?? []);
+  if (!pages.size || pages.size < known.total / 2) throw new Error(`Liste des pages incomplète : ${pages.size} pages, contre ${known.total} connues.`);
 
   const report: CollectReport = { source: site.source, read: 0, prices: 0, withdrawn: 0, failures: [] };
   const forget = async (url: string) => {

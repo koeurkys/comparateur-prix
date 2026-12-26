@@ -18,12 +18,15 @@ export interface Site {
   store: string;
   category: string;
   origin: string;
-  sitemap: string;
+  /** Où trouver les adresses à lire : le plan du site, sinon des pages de rayon, sinon une liste fixe. */
+  sitemap?: string;
+  listings?: string[];
+  pages?: string[];
   /** Nombre de jours entre deux lectures d'une page, un par défaut. Un prix reste « vérifié » sept jours. */
   every?: number;
   /** Adresses à lire : fiches produit, ou sous-plans du site. */
   isProduct: (url: string) => boolean;
-  isSitemap: (url: string) => boolean;
+  isSitemap?: (url: string) => boolean;
   /** Lève une erreur si la page n'a pas la forme attendue : mieux vaut ne rien lire qu'un prix faux. */
   parse: (html: string) => CollectedItem[];
 }
@@ -193,6 +196,45 @@ function parseTahitiMenager(html: string): CollectedItem[] {
   }];
 }
 
+/** Rayon de l'application pour chaque sous-rayon d'E'lien, d'après son numéro. */
+const ELIEN_AISLES: Record<string, string> = {
+  4: "fruits-legumes", 17: "fruits-legumes", 27: "cremerie", 5: "pain", 22: "epicerie-salee", 24: "epicerie-salee", 25: "epicerie-salee", 36: "epicerie-salee",
+  34: "epicerie-sucree", 23: "epicerie-sucree", 21: "epicerie-sucree", 26: "boissons", 15: "boissons", 7: "hygiene", 8: "hygiene", 10: "entretien", 9: "maison", 20: "maison",
+};
+function parseElien(html: string): CollectedItem[] {
+  const id = /add_article_to_caddie\/(\d+)\//.exec(html);
+  const entry = /<h2>([^<]+)<\/h2>\s*<h4[^>]*>\s*<span[^>]*>\s*([\d\s]+?)\s*XPF\s*<\/span>\s*<small>\s*\/([^<]+)<\/small>/.exec(html);
+  if (!id || !entry) throw new Error("Fiche produit introuvable.");
+  const stock = /stock restant\s*:\s*(\d+)/i.exec(html);
+  if (!stock && !/Rupture de stock/i.test(html)) throw new Error("Stock non indiqué.");
+  const name = decode(entry[1]!), per = decode(entry[3]!);
+  if (/^(séance|atelier|cours|stage|bon cadeau)\b/i.test(name)) return [];
+  // Le prix vaut pour « /150g », « /kg » ou « /u » ; à l'unité, la contenance est parfois dans le nom.
+  const size = per === "u" ? (/\bpack\b/i.test(name) ? { quantity: 1, unit: "piece" as const } : packSize(name)) : packSize(/^\d/.test(per) ? per : `1 ${per}`);
+  if (per !== "u" && size.unit === "piece") throw new Error(`Unité inconnue : ${per}`);
+  return [{
+    externalId: id[1]!, name, brand: "", gtin: null, ...size, category: ELIEN_AISLES[/articlebysouscat\/(\d+)\/"[^>]*>[^<]*<\/a><\/li>\s*<li class="breadcrumb-item active"/.exec(html)?.[1] ?? ""],
+    amount: Number(stock?.[1] ?? 0) > 0 ? wholeAmount(entry[2]!.replace(/\s/g, "")) : null, regularAmount: null,
+  }];
+}
+
+function parseTahitiphone(html: string): CollectedItem[] {
+  const blocks = html.split('<div class="tahiti-product ').slice(1);
+  if (!blocks.length) throw new Error("Liste des téléphones introuvable.");
+  return blocks.flatMap((block) => {
+    const title = /class="product-title">([\s\S]*?)<\/div>/.exec(block);
+    const text = decode(block.replace(/<[^>]*>/g, " "));
+    // Le prix avec abonnement n'est pas affiché ; celui des accessoires non plus.
+    const price = /Tarif sans abonnement\s*:?\s*([àa] partir de)?\s*(\d[\d ]*) F(?!\p{L})/iu.exec(text);
+    if (!title || !price) return [];
+    const full = decode(title[1]!.replace(/<[^>]*>/g, " ")).replace(/iphone/gi, "iPhone").replace(/\s*-\s*Reconditionné$/i, " (reconditionné)").replace(/^iPhone/, "Apple iPhone");
+    return [{
+      externalId: compact(full), name: price[1] ? `${full} (capacité de base)` : full, brand: /^(Apple|Samsung)\b/.exec(full)?.[1] ?? "",
+      gtin: null, quantity: 1, unit: "piece" as const, amount: wholeAmount(price[2]!.replace(/ /g, "")), regularAmount: null,
+    }];
+  });
+}
+
 export const SITES: Site[] = [
   {
     source: "site-ecash", store: "Ecash, boutique en ligne", category: "high-tech", origin: "https://ecash.pf", sitemap: "https://ecash.pf/sitemap.xml",
@@ -204,18 +246,24 @@ export const SITES: Site[] = [
   },
   {
     source: "site-tesa", store: "TESA, boutique en ligne", category: "high-tech", origin: "https://www.tesa.pf", sitemap: "https://www.tesa.pf/sitemap.xml", every: 2,
-    isProduct: (u) => /^https:\/\/www\.tesa\.pf\/shop\/[^/?#]+-\d+$/.test(u), isSitemap: () => false, parse: parseTesa,
+    isProduct: (u) => /^https:\/\/www\.tesa\.pf\/shop\/[^/?#]+-\d+$/.test(u), parse: parseTesa,
   },
   {
     // Son robots.txt demande dix secondes entre deux pages : un passage complet prend environ trois heures.
     source: "site-tahitimenager", store: "Tahiti Ménager, boutique en ligne", category: "high-tech", origin: "https://www.tahitimenager.pf", sitemap: "https://www.tahitimenager.pf/sitemap_index.xml", every: 4,
     isProduct: (u) => /^https:\/\/www\.tahitimenager\.pf\/produit\/[^/?#]+\/$/.test(u), isSitemap: (u) => /^https:\/\/www\.tahitimenager\.pf\/product-sitemap\d*\.xml$/.test(u), parse: parseTahitiMenager,
   },
+  {
+    source: "site-elien", store: "E'lien, boutique en ligne", category: "autres", origin: "https://www.elien.pf",
+    listings: [4, 5, 7].map((n) => `https://www.elien.pf/marketplace/articlebycat/${n}/`),
+    isProduct: (u) => /^https:\/\/www\.elien\.pf\/marketplace\/article\/\d+\/$/.test(u), parse: parseElien,
+  },
+  {
+    source: "site-tahitiphone", store: "Tahitiphone", category: "high-tech", origin: "https://www.tahitiphone.pf", pages: ["https://www.tahitiphone.pf/?cat=1"],
+    isProduct: (u) => u === "https://www.tahitiphone.pf/?cat=1", parse: parseTahitiphone,
+  },
 ];
 
 /** Sites à l'essai : une seule page lue, une seule fois, avant d'écrire leur lecture. */
 export interface Trial { source: string; url: string }
-export const TRIALS: Trial[] = [
-  { source: "site-elien", url: "https://www.elien.pf/marketplace/articlebycat/6/" },
-  { source: "site-tahitiphone", url: "https://www.tahitiphone.pf/?cat=1" },
-];
+export const TRIALS: Trial[] = [];
