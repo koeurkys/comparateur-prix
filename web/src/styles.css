@@ -186,7 +186,7 @@ select.pill { max-width: 240px; field-sizing: content; text-overflow: ellipsis; 
 
 .product-head { display: grid; gap: 16px; }
 .product-head figure { margin: 0; display: grid; gap: 6px; align-content: start; }
-.product-head .product-image { aspect-ratio: 16 / 9; margin: 0; border-radius: var(--card); }
+.product-head .product-image { margin: 0; border-radius: var(--card); }
 .product-title { display: grid; gap: 14px; align-content: center; }
 .best .price { font-size: 2.125rem; line-height: 1.2; letter-spacing: -.02em; }
 .best .price s { font-size: 1.0625rem; letter-spacing: 0; }
@@ -351,3 +351,7 @@ dialog::backdrop { background: #11181c99; }
 .chart-skeleton { height: 260px; }
 @keyframes pulse { to { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.credits li { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.credits img { width: 72px; height: 54px; flex: none; object-fit: cover; border-radius: 10px; }

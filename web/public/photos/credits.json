@@ -1,0 +1,584 @@
+{
+ "fruit": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/0a366fba-0fa0-5288-8165-bc506f0407ac.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "supermarket": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/f2dc01c5-0c04-5647-8c94-552fd0e30492.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "meat": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d7490248-307f-5e50-847e-16919f199ef6.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cheese": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/576cf507-2d55-53c7-a46b-6649a7a1ade9.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "pasta": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/fe8e1440-d831-505c-a857-b25a6288cb18.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cookies": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/4cab09ad-e1e2-5416-b1c2-5a0a68c630b3.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bread": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/cdfc92c1-dd9c-522a-8a00-c79b19ee81aa.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "drinks": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/4f58f974-3f63-59fa-b8ad-a0c009e6791c.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bath": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/78d2b669-7691-5fef-8c07-8b7573aa08b0.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "laundry": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/a2beed5d-32ab-5768-bcff-919a36fc511d.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tools": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/761c62d8-e3d0-5cc2-afa8-e898d0c20a7b.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "rice": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/92872837-46e5-5c1c-8682-dcafc64dc164.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tomato": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/529210db-f274-53d5-8a4f-724cea964a0f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "flour": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/40cb1300-cade-55bf-a3de-bd14cac4be2c.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sugar": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/08991465-3b72-5926-b599-714d0f789f99.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "jam": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/e87537dc-128a-5aa2-a6d1-a8ac971a6108.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "chocolate": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d38a002b-93d7-5f82-90cd-d1170241bf88.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cereal": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/f630ac5f-15e6-59e4-b3f3-9a7b15b39d44.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "coffee": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6396b502-f5f1-5bb0-8c15-2c08a33f2877.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "milk": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/9cac323d-5ca7-51ad-b1a9-f6583accaf9f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "yogurt": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/c9ea7a2d-95d7-5975-b119-c55ae0500161.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "egg": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d8b83672-3389-5bb0-88b5-43bd3abbeecd.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "banana": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/0f92c1cb-61d8-5551-80f4-375ce0a1064e.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "potato": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b90c3103-c855-54b9-9237-9cca5ccf0e2a.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "onion": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/f412d5ad-0d97-5859-801f-94149b392ef3.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "peas": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/1b722fd7-14ed-5afe-870f-4d7585277c13.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "water": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/e3dc75f6-f65c-5b8d-abde-76311b1f6b6b.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "pineapple": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/76a3e90b-e1cb-5123-941c-7cd8a16d3c23.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "olive": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/bb1061e5-1899-57ee-ba82-072cbe768c14.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sunflower": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/97339f06-c816-55cb-a169-7bd04114588e.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "toothpaste": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/ae593292-5d7c-5ae8-8e2d-a47e4be63923.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/7c7fa2b9-8fbf-5602-b810-e26edd0f47cd.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "makeup": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/1c1e06b4-3f1a-5d57-ac32-9e263fb2030f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "candle": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/5f13bed9-6df5-5778-9219-bfa3304c2c0b.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "gift": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/8ec69a29-385c-5a64-8d4a-1bed1fbe4ed7.png",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tablet": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/e3b17bef-ecbb-56f8-9268-68400d22cdd3.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "phone": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/83c1fbca-a47e-517b-b1d5-69a77c9f6db4.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "laptop": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/ceb4bc22-510b-5b79-8fc2-e44b730d75af.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "controller": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/68a985a0-d7ae-592d-9531-363b9b51d5dc.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "watch": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/f6763abd-0070-5b23-836c-d260692ee868.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "headphones": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/8931063f-72a3-56cf-a5b5-bbb04372dd0d.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume2": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/a7cb5bbc-4d43-52d1-bad8-2cdc50338015.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume3": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/50f0797e-c592-5352-82de-dc3c874c81e6.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "controller2": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/8422a54d-4dff-5b0e-b202-228e5adb62fe.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "phone2": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/cbcc489c-ab6e-59e5-a5ec-b6c9d551f2b0.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "headphones2": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/62a01939-e8cb-58f0-8a3b-e5dd9a7f404e.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "watch2": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6e571e02-a283-53a0-8f4e-27137b6dd399.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "avocado": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/a81e2caf-7a71-5252-8b41-b8273a6ec3e7.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "lemon": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/1f98c2e7-632a-5043-91f4-5f990eb1dce8.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "greencoconut": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/35670a96-a784-55df-bb20-9cb05abbf5c3.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "coconut": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/c9239cf4-2054-58a3-8f6c-ef4ba6ed171d.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "papaya": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6d59b47b-ee6c-5b75-84ec-339c47ec4516.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "lettuce": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b393c645-817b-5ef5-89ee-426020bab314.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "coriander": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/dd0f3301-7d0a-5d08-a949-723278af7ae9.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "soursop": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/bb5b53b3-24ea-5a9e-a3d2-da94234ae228.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cassava": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/07506f10-5488-52e9-97f4-905ceec7199a.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bokchoy": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/393e22f4-0821-5f99-aa37-95728bead11f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "greenbanana": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/2a15848f-223d-538e-b7b8-e06deed84ab2.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "carambola": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/7f22d8e9-5cf4-5da1-855a-64c3aa8c8cae.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "lime": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/2318b9df-cdb6-5e3f-9cc1-029ae45d5a8d.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "okra": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/3d202b63-bbfa-552c-977f-149a504e6f3b.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "greenonion": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/92425f25-dd9a-5381-8791-ee44de45d9e4.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tofu": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/a80c93cb-bba6-5b24-88c6-e8859918749c.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cinnamon": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/bf41019a-3845-5ead-b43b-9c77214ae892.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "clove": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d92e737c-848e-52bd-b103-debcb95483df.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cumin": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6e807582-0f35-5695-be2b-3bf47fceb96f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "fennelseed": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/58ee6dd5-3451-5cf5-b6cb-f89a92a19e48.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "spices": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/00da5aac-b45e-5013-9b92-48d38ece83fb.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "redbeans": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/afaf4bb8-916b-548d-a920-b72f9a6c85c1.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "redlentils": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b1670cd3-a9f7-5215-9fe2-0bc2bb2f5a80.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "greenlentils": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/875afbf0-6d89-5a2b-b907-e540a171f38e.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "brownlentils": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/5b6019d7-f2d0-5898-8d91-4943df488b21.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sunflowerseed": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/99fbef67-9fa6-5101-9bd6-1d2b95523f45.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "pumpkinseed": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/c3b2c8a3-a9b7-58f1-8492-c71d471c5303.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "sesame": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/05c39451-4bd5-50f7-a391-f8a70b55b0e6.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "macaroni": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6eb019a8-999b-5559-8891-eca17b8aee3f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "spaghetti": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/5877b7d5-a22a-515a-b41f-71592842a77e.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "dates": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/f242c6a6-fd33-5f8b-bf55-a009ea5ed655.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cocoa": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/3b212893-034d-5f51-864a-6a461935dff8.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "driedfruit": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/3ad20dde-9180-55ab-ad64-d29a0f4fe035.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "chocbox": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/fdc6f768-2927-5b99-a822-3527c7130ed3.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "ginger": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/3c2cad1f-2334-5792-939b-7920856d825f.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "marshmallow": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/4f9446d5-3eb4-56f6-8de9-ff5358fd7bab.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "candy": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d96c23bb-eb92-50ee-8c52-6688958b9402.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "chipcookies": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/342eebb8-763e-5b86-a083-9f2f97954786.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "bun": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6a951b0a-e5fe-5094-81fe-64d1d2516162.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "wholebread": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b249e360-3c66-5437-a2d2-a2c3e45a23a7.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "brioche": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/91f5e2f8-a5da-5494-84b3-cea8833983a7.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "beer": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b8ba7f32-82a2-5cae-991e-df1cc3f2ec43.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tea": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/3bc6782f-3817-57be-b930-c9a2e7b11538.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "mate": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/1623d6f5-1639-58e4-8a6f-0812415c7a59.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "soap": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/07c6e097-e6ad-5996-b569-2f65b1550102.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cleaning": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/d1f1bf5f-a8f4-5a51-ae53-946b6ac62807.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "razor": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/21ab1a3a-e459-5314-912b-0fb477d9a3f1.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "books": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/cdb8b807-4fde-5273-adcd-9b021438e666.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "currant": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/6d13efdb-85af-581c-a6e0-07b249902c67.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "usbcable": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/69a373ef-4512-5d4f-95af-6c3214a89170.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "charger": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/b962d137-7766-578e-8700-69760585decd.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "ethernet": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/ef5c65d8-c4fc-5e57-bb5d-3618c909f4ed.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "usbstick": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/e12dd3ce-f006-5330-83d8-f6f65bfb78aa.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "mouse": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/0a990aa3-5ed8-5999-8422-2d10273c5c44.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "scale": {
+  "page": "https://pd12m.s3.us-west-2.amazonaws.com/images/ae4858a9-b5f5-5052-b340-ba5693acc6de.jpeg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "iphone-7": {
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_iphone_7_(52674004688).jpg",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "author": "SEAN SIU"
+ },
+ "iphone-8-plus": {
+  "page": "https://commons.wikimedia.org/wiki/File:IPhone_8_Plus_(SpaceGray).jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Zoom-Zoomers.ts"
+ },
+ "iphone-se-2": {
+  "page": "https://commons.wikimedia.org/wiki/File:IPhone_SE_4.7%22_product_red_back.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Phiarc"
+ },
+ "iphone-x": {
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_iPhone_X_-_back_(8111).jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Gregory Varnum"
+ },
+ "iphone-xr": {
+  "page": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_XR_white.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "メイド理世"
+ },
+ "iphone-xs-max": {
+  "page": "https://commons.wikimedia.org/wiki/File:IPhone_XS_Max_gold_%26_Cappuccino_20180921.jpg",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "author": "GillyBerlin"
+ },
+ "iphone-11-pro": {
+  "page": "https://commons.wikimedia.org/wiki/File:20191227_iPhone_11_Pro_1.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Ralph Emmerich"
+ },
+ "iphone-11-pro-max": {
+  "page": "https://commons.wikimedia.org/wiki/File:Iphone_11_pro_max.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Ahmadkurdi44"
+ },
+ "iphone-14": {
+  "page": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_14_Blue.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "メイド理世"
+ },
+ "iphone-14-pro-max": {
+  "page": "https://commons.wikimedia.org/wiki/File:Deep_Purple_iPhone_14_Pro_Max_back_photo.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "Nishino Asuka"
+ },
+ "iphone-16-pro-max": {
+  "page": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Pro_Max_Natural_Titanium.jpg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "author": "メイド理世"
+ },
+ "iphone-17": {
+  "page": "https://commons.wikimedia.org/wiki/File:IPhone_17_(Lavender)_-_Backside.jpg",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "author": "AzureSaturn"
+ }
+}
