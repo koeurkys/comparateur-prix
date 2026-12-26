@@ -83,18 +83,25 @@ function parseEcash(html: string): CollectedItem[] {
 function parseAdopt(html: string): CollectedItem[] {
   const entry = jsonScripts(html, "application/ld+json").flatMap((j) => j?.["@graph"] ?? [j]).find((j) => ["Product", "ProductGroup"].includes(j?.["@type"]));
   if (!entry) throw new Error("Fiche produit introuvable.");
-  // Un groupe réunit les teintes d'un même article, chacune avec son code-barres.
-  return (entry["@type"] === "ProductGroup" ? [entry.hasVariant].flat().filter(Boolean) : [entry]).map(adoptItem);
+  if (entry["@type"] === "Product") {
+    const availability = [entry.offers].flat()[0]?.availability;
+    if (!availability) throw new Error("Stock non indiqué.");
+    return [adoptItem(entry, !/(OutOfStock|SoldOut|Discontinued)$/.test(String(availability)))];
+  }
+  // Un groupe réunit les teintes d'un même article, chacune avec son code-barres. Leur stock n'est que dans le formulaire d'achat, dans le même ordre.
+  const shades = [entry.hasVariant].flat().filter(Boolean);
+  const form = /\bdata-product_variations="([^"]*)"/.exec(html);
+  const stock = form ? JSON.parse(decode(form[1]!)) : null;
+  if (!Array.isArray(stock) || stock.length !== shades.length || shades.some((s, i) => (s.sku ?? "") !== (stock[i].sku ?? ""))) throw new Error("Stock des teintes introuvable.");
+  return shades.map((s, i) => adoptItem(s, stock[i].is_in_stock === true));
 }
 
-function adoptItem(product: any): CollectedItem {
+function adoptItem(product: any, onSale: boolean): CollectedItem {
   const offers = [product.offers].flat().filter(Boolean);
   if (offers.length !== 1 || offers[0]["@type"] !== "Offer") throw new Error("Offre inattendue.");
   const prices = [offers[0].priceSpecification].flat().filter(Boolean);
   const isList = (p: any) => String(p.priceType ?? "").endsWith("ListPrice");
   const sale = prices.find((p) => !isList(p)), list = prices.find(isList);
-  // Les teintes n'indiquent pas toujours leur stock : seul un article annoncé indisponible est retiré.
-  const onSale = !/(OutOfStock|SoldOut|Discontinued)$/.test(String(offers[0].availability ?? ""));
   if (onSale && (sale?.priceCurrency !== "XPF" || sale.valueAddedTaxIncluded !== true)) throw new Error("Prix absent, ou pas en francs Pacifique TTC.");
   const name = decode(String(product.name));
   const amount = onSale ? wholeAmount(sale.price) : null;
