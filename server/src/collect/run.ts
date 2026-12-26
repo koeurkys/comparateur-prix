@@ -168,19 +168,43 @@ async function productFor(db: Db, sourceId: number, url: string, category: strin
   return link.rowCount ? product.id : null;
 }
 
+interface Log { info: (msg: string) => void; error: (err: unknown, msg: string) => void }
+
+/** Un passage sur un site, avec son résultat gardé en base : les journaux de l'hébergeur ne se consultent pas partout. */
+export async function passOver(db: Db, site: Site, signal: AbortSignal, log: Log, options: CollectOptions = {}) {
+  let error: string | null = null;
+  try {
+    const r = await collectSite(db, site, { ...options, signal });
+    if (!r || signal.aborted) return;
+    log.info(`${r.source} : ${r.read} pages lues, ${r.prices} prix, ${r.withdrawn} retirés, ${r.failures.length} échecs${r.failures[0] ? ` (${r.failures[0]})` : ""}`);
+    if (r.failures.length) error = `${r.failures.length} échecs, le dernier : ${r.failures.at(-1)}`;
+  } catch (err) {
+    if (signal.aborted) return;
+    log.error(err, `Collecte interrompue : ${site.source}`);
+    const cause = err instanceof Error && err.cause instanceof Error ? ` (${err.cause.message})` : "";
+    error = `${err instanceof Error ? err.message : err}${cause}`;
+  }
+  await db.query("UPDATE sources SET last_pass_at = now(), last_pass_error = $2 WHERE code = $1", [site.source, error?.slice(0, 500) ?? null]);
+}
+
+/** Où en est la lecture de chaque site. */
+export async function collectStatus(db: Db) {
+  return (await db.query(
+    `SELECT s.name, s.authorized, s.last_pass_at AS "lastPassAt", s.last_pass_error AS "lastError",
+       count(p.url)::int AS pages, count(p.checked_at)::int AS "pagesRead", max(p.checked_at) AS "lastReadAt",
+       (SELECT count(*)::int FROM current_prices c WHERE c.source_id = s.id) AS prices
+     FROM sources s LEFT JOIN collected_pages p ON p.source_id = s.id WHERE s.kind = 'store_site' GROUP BY s.id ORDER BY s.id`)).rows;
+}
+
 /** Collecte tous les sites au démarrage, puis vérifie chaque heure s'il reste des pages à relire. */
-export function startCollecting(db: Db, sites: Site[], log: { info: (msg: string) => void; error: (err: unknown, msg: string) => void }) {
+export function startCollecting(db: Db, sites: Site[], log: Log) {
   const stop = new AbortController();
   // Chaque site avance à son rythme : le plus lent ne retarde pas les autres.
   const running = new Map<string, Promise<void>>();
   const pass = () => {
     for (const site of sites) {
       if (running.has(site.source)) continue;
-      running.set(site.source, collectSite(db, site, { signal: stop.signal }).then(
-        (r) => {
-          if (r) log.info(`${r.source} : ${r.read} pages lues, ${r.prices} prix, ${r.withdrawn} retirés, ${r.failures.length} échecs${r.failures[0] ? ` (${r.failures[0]})` : ""}`);
-        },
-        (err) => { if (!stop.signal.aborted) log.error(err, `Collecte interrompue : ${site.source}`); }).finally(() => { running.delete(site.source); }));
+      running.set(site.source, passOver(db, site, stop.signal, log).catch((err) => log.error(err, `État non enregistré : ${site.source}`)).finally(() => { running.delete(site.source); }));
     }
   };
   pass();
