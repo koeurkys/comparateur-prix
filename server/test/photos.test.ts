@@ -20,6 +20,7 @@ it("un modèle d'appareil ne reçoit jamais la photo d'un autre modèle", () => 
   expect(photo("Apple iPhone XR (occasion)", "high-tech")).toEqual({ name: "iphone-xr", exact: true });
   expect(photo("Apple iPhone 14 Pro Max (reconditionné)", "high-tech")).toEqual({ name: "iphone-14-pro-max", exact: true });
   expect(photo("Apple iPhone 17e", "high-tech")?.exact).toBe(false);
+  expect(photo("Apple iPhone 7 (occasion, sans accessoires)", "high-tech")).toEqual({ name: "iphone-7", exact: true });
   expect(photo("Verre trempé pour iPhone (iPhone X)", "high-tech")).toBeNull();
 });
 it("les mots du rayon décident du sens", () => {
