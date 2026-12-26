@@ -236,7 +236,9 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
       `SELECT s.id, s.name, c.name AS chain, s.chain_id AS "chainId", s.area, s.address, s.lat, s.lng, s.is_demo AS "isDemo",
          (SELECT count(*) FROM current_prices p WHERE p.store_id = s.id) AS "priceCount"
        FROM stores s LEFT JOIN chains c ON c.id = s.chain_id
-       WHERE $1::text IS NULL OR s.area = $1 ORDER BY s.name`,
+       WHERE ($1::text IS NULL OR s.area = $1)
+         -- Une boutique en ligne dont aucun prix n'a pu être lu n'a rien à montrer.
+         AND (s.address NOT LIKE 'Vente en ligne sur %' OR EXISTS (SELECT 1 FROM current_prices p WHERE p.store_id = s.id)) ORDER BY s.name`,
       [query.area ?? null],
     );
     return { stores: rows.map((s) => ({ ...s, distanceKm: from && s.lat !== null && s.lng !== null ? catalog.distanceKm(from, s) : null })) };

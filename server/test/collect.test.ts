@@ -219,6 +219,7 @@ describe("collecte", () => {
       [`${m}/robots.txt`]: "User-agent: *\nCrawl-delay: 10", [`${m}/sitemap_index.xml`]: `<loc>${m}/product-sitemap.xml</loc>`, [`${m}/product-sitemap.xml`]: `<loc>${m}/produit/lave/</loc>`,
       [`${m}/produit/lave/`]: menagerPage({ sku: "DB476TXS" }).replace("Fisher &amp;amp; Paykel", "LG"),
     });
+    await db.query("UPDATE sources SET authorized = true");
     // Le magasin sans code-barres passe en premier : l'autre complète la fiche.
     for (const site of [menager, tesa, tesa, menager]) { await collectSite(db, site, { fetch: fake, delayMs: 0 }); await db.query("UPDATE collected_pages SET checked_at = checked_at - interval '5 days'"); }
     const products = (await db.query("SELECT id, name, gtin, model FROM products WHERE model IS NOT NULL")).rows;
@@ -233,6 +234,18 @@ describe("collecte", () => {
     await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
     expect(await status()).toMatchObject({ pages: 0, prices: 0, lastError: expect.stringContaining("403") });
     pages[`${base}/robots.txt`] = robots;
+    const nextDay = () => db.query("UPDATE sources SET last_pass_at = now() - interval '21 hours'");
+    await nextDay();
+    // Un refus, même poli, ne se retente que le lendemain.
+    const map = pages[`${base}/sitemap_index.xml`]!;
+    pages[`${base}/sitemap_index.xml`] = "<!doctype html><html><title>Un instant…</title></html>";
+    await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
+    expect(await status()).toMatchObject({ lastError: expect.stringContaining("Refus du site : page web « Un instant… »") });
+    pages[`${base}/sitemap_index.xml`] = map;
+    visited = [];
+    await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
+    expect(visited).toEqual([]);
+    await nextDay();
     await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
     expect(await status()).toMatchObject({ pages: 2, pagesRead: 2, prices: 2, lastError: null });
   });

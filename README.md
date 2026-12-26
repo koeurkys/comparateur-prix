@@ -56,7 +56,7 @@ La variable `DEMO_DATA` charge les données fictives (`true`) ou les retire au d
 
 Les alertes sont contrôlées toutes les dix minutes, quand le service est éveillé. Les clés des notifications se créent toutes seules, il n'y a rien à régler. Les dates fixées chaque année, comme les soldes, s'ajoutent sur la page du calendrier avec un compte administrateur.
 
-Les prix d'Ecash, d'Adopt, de TESA et de Tahiti Ménager sont lus sur leurs sites, sans IA, en suivant leur `robots.txt` : une page toutes les deux secondes, ou toutes les dix pour Tahiti Ménager qui le demande. Une page est relue chaque jour, tous les deux jours pour TESA et tous les quatre pour Tahiti Ménager (`every` dans `sites.ts`). `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`.
+Les prix d'Ecash, d'Adopt et de Tahiti Ménager sont lus sur leurs sites, sans IA, en suivant leur `robots.txt` : une page toutes les deux secondes, ou toutes les dix pour Tahiti Ménager qui le demande. Une page est relue chaque jour, tous les quatre jours pour Tahiti Ménager (`every` dans `sites.ts`). `COLLECT_PRICES=false` arrête tout. Pour arrêter un seul site : `UPDATE sources SET authorized = false WHERE code = 'site-ecash';`. `GET /api/collect` montre où en est chaque site. TESA est prêt mais coupé : son site refuse les robots, et on ne contourne pas un refus.
 
 La collecte avance seulement quand le service est éveillé, et reprend où elle s'était arrêtée. Comme l'offre gratuite de Render l'endort sans visite, `.github/workflows/collecte.yml` le garde éveillé 75 minutes chaque nuit.
 
