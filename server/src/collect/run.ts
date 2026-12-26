@@ -14,7 +14,11 @@ export interface CollectReport { source: string; read: number; prices: number; w
 
 /** La page a répondu, mais son contenu n'est pas celui attendu : inutile de la redemander avant demain. */
 class PageError extends Error {}
+/** Le site refuse les robots, ou leur envoie une page de contrôle. On n'insiste pas avant le lendemain, et on ne contourne pas. */
+class RefusedError extends Error { constructor(why: string) { super(`Refus du site : ${why}`); } }
+const REFUSALS = [401, 403, 429, 503];
 class HttpError extends Error { constructor(readonly status: number, url: string) { super(`Réponse ${status} pour ${url}`); } }
+const refusal = (err: unknown) => (err instanceof HttpError && REFUSALS.includes(err.status) ? new RefusedError(err.message) : err);
 
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => {
   if (signal?.aborted || ms <= 0) return done();
@@ -55,7 +59,7 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
   if (known.total && !known.due) return null;
 
   // Sans robots.txt lisible, on ne visite rien, sauf s'il n'existe pas.
-  const robots = await get(`${site.origin}/robots.txt`).catch((err) => { if (err instanceof HttpError && [404, 410].includes(err.status)) return ""; throw err; });
+  const robots = await get(`${site.origin}/robots.txt`).catch((err) => { if (err instanceof HttpError && [404, 410].includes(err.status)) return ""; throw refusal(err); });
   const allowed = robotsRules(robots, AGENT);
   if (options.delayMs === undefined) delayMs = Math.max(delayMs, crawlDelay(robots, AGENT));
   const canVisit = (url: string) => { const u = new URL(url); return allowed(u.pathname + u.search); };
@@ -63,7 +67,9 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
   const locations = async (url: string) => {
     if (!canVisit(url)) throw new Error(`Interdit par robots.txt : ${url}`);
     await wait(delayMs, signal);
-    return [...(await get(url)).matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => decode(m[1]!));
+    const xml = await get(url).catch((err) => { throw refusal(err); });
+    if (/<html[\s>]/i.test(xml)) throw new RefusedError(`page web « ${decode(/<title[^>]*>([^<]*)/i.exec(xml)?.[1] ?? "sans titre")} » à la place de ${url}`);
+    return [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => decode(m[1]!));
   };
   const pages = new Set<string>();
   const add = (urls: string[]) => { for (const url of urls) if (site.isProduct(url) && canVisit(url)) pages.add(url); };
@@ -113,7 +119,7 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
       report.failures.push(err instanceof Error ? err.message : String(err));
       if (err instanceof PageError) await db.query("UPDATE collected_pages SET checked_at = now() WHERE source_id = $1 AND url = $2", [sourceId, url]);
       // Le site refuse ou ralentit : on s'arrête, la suite attendra le prochain passage.
-      if (err instanceof HttpError && [401, 403, 429, 503].includes(err.status)) break;
+      if (err instanceof HttpError && REFUSALS.includes(err.status)) break;
       if (++inARow >= MAX_FAILURES) break;
     }
   }
@@ -172,6 +178,8 @@ interface Log { info: (msg: string) => void; error: (err: unknown, msg: string) 
 
 /** Un passage sur un site, avec son résultat gardé en base : les journaux de l'hébergeur ne se consultent pas partout. */
 export async function passOver(db: Db, site: Site, signal: AbortSignal, log: Log, options: CollectOptions = {}) {
+  const refused = await db.query("SELECT 1 FROM sources WHERE code = $1 AND last_pass_error LIKE 'Refus du site%' AND last_pass_at > now() - interval '20 hours'", [site.source]);
+  if (refused.rowCount) return;
   let error: string | null = null;
   try {
     const r = await collectSite(db, site, { ...options, signal });
