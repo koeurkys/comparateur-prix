@@ -122,5 +122,69 @@
  "toothpaste": {
   "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/ae593292-5d7c-5ae8-8e2d-a47e4be63923.jpeg",
   "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/7c7fa2b9-8fbf-5602-b810-e26edd0f47cd.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "makeup": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/1c1e06b4-3f1a-5d57-ac32-9e263fb2030f.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "candle": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/5f13bed9-6df5-5778-9219-bfa3304c2c0b.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "gift": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/8ec69a29-385c-5a64-8d4a-1bed1fbe4ed7.png",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "tablet": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/e3b17bef-ecbb-56f8-9268-68400d22cdd3.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "phone": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/83c1fbca-a47e-517b-b1d5-69a77c9f6db4.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "laptop": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/ceb4bc22-510b-5b79-8fc2-e44b730d75af.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "controller": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/68a985a0-d7ae-592d-9531-363b9b51d5dc.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "watch": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/f6763abd-0070-5b23-836c-d260692ee868.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "headphones": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/8931063f-72a3-56cf-a5b5-bbb04372dd0d.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume2": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/a7cb5bbc-4d43-52d1-bad8-2cdc50338015.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "perfume3": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/50f0797e-c592-5352-82de-dc3c874c81e6.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "controller2": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/8422a54d-4dff-5b0e-b202-228e5adb62fe.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "phone2": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/cbcc489c-ab6e-59e5-a5ec-b6c9d551f2b0.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "headphones2": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/62a01939-e8cb-58f0-8a3b-e5dd9a7f404e.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "watch2": {
+  "url": "https://pd12m.s3.us-west-2.amazonaws.com/images/6e571e02-a283-53a0-8f4e-27137b6dd399.jpeg",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
  }
 }

@@ -1,5 +1,6 @@
 import type { Db } from "./db.js";
 import { notFound } from "./errors.js";
+import { commonName, groupVariants, variantLabel } from "./variants.js";
 import { effectivePrice, unitPrice, type EffectivePrice } from "./prices/freshness.js";
 
 export interface Position { lat: number; lng: number }
@@ -29,6 +30,8 @@ export interface ProductSummary {
   unit: "g" | "ml" | "piece";
   imageUrl: string | null;
   isDemo: boolean;
+  /** Article du magasin en ligne, commun à toutes ses teintes et contenances. */
+  family: string | null;
   prices: StorePrice[];
 }
 
@@ -51,14 +54,25 @@ export interface SearchFilters {
   maxDistanceKm?: number;
   /** Garde les produits dont le meilleur prix actuel est une promotion : une remise qui reste plus chère qu'ailleurs n'est pas une bonne affaire. */
   promoOnly?: boolean;
+  /** Réunit les déclinaisons d'un même article. */
+  grouped?: boolean;
   sort?: "relevance" | "price" | "unit_price" | "discount";
   limit?: number;
   offset?: number;
 }
 
+/**
+ * Un magasin en ligne vend les teintes d'un article sur une même page, et ses contenances sur des pages dont seul
+ * le format en fin de nom change : « Eau de parfum 30 ml », « Eau de parfum 100 ml ».
+ */
+const SIZE = String.raw`\s*\d+([.,]\d+)?\s?(ml|cl|l|g|kg)\s*$`;
+const FAMILIES = `
+  SELECT cp.product_id, min(cp.source_id || ' ' || CASE WHEN normalize_text(q.name) ~ '${SIZE}'
+    THEN regexp_replace(normalize_text(q.name), '${SIZE}', '') ELSE cp.page_url END) AS family
+  FROM collected_products cp JOIN products q ON q.id = cp.product_id GROUP BY cp.product_id`;
 const SELECT_PRODUCT = `
-  SELECT p.id, p.gtin, p.name, p.brand, p.quantity, p.unit, p.image_url, p.is_demo, c.slug, c.name AS category_name
-  FROM products p JOIN categories c ON c.id = p.category_id`;
+  SELECT p.id, p.gtin, p.name, p.brand, p.quantity, p.unit, p.image_url, p.is_demo, c.slug, c.name AS category_name, l.family
+  FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN (${FAMILIES}) l ON l.product_id = p.id`;
 
 /** Produits retenus par le texte avant le tri par prix, qui dépend de la fraîcheur et se fait ici. */
 const MAX_MATCHES = 3000;
@@ -110,13 +124,14 @@ export async function searchProducts(db: Db, f: SearchFilters, position: Positio
   if (f.sort === "unit_price") by((p) => best(p)?.unitPrice);
   if (f.sort === "discount") by((p) => -(best(p)?.promo?.percent ?? 0));
 
+  const listed = f.grouped ? groupVariants(products) : products.map((p) => ({ ...p, variants: null }));
   const offset = f.offset ?? 0;
-  return { total: products.length, products: products.slice(offset, offset + (f.limit ?? 24)) };
+  return { total: listed.length, products: listed.slice(offset, offset + (f.limit ?? 24)) };
 }
 
 const toSummary = (r: Record<string, any>, prices: StorePrice[]): ProductSummary => ({
   id: r.id, gtin: r.gtin, name: r.name, brand: r.brand, category: r.slug, categoryName: r.category_name,
-  quantity: r.quantity, unit: r.unit, imageUrl: r.image_url, isDemo: r.is_demo,
+  quantity: r.quantity, unit: r.unit, imageUrl: r.image_url, isDemo: r.is_demo, family: r.family,
   prices: prices.map((p) => ({ ...p, unitPrice: unitPrice(p.amount, r.quantity, r.unit) })),
 });
 
@@ -150,6 +165,17 @@ export async function getProduct(db: Db, id: number, position: Position | null, 
   const { products } = await searchProducts(db, { ids: [id], area }, position);
   if (!products[0]) throw notFound("Produit");
   return products[0];
+}
+
+/** Les autres teintes ou tailles vendues sur la même page, avec leur meilleur prix actuel. */
+export async function productVariants(db: Db, product: ProductSummary, area?: string) {
+  if (!product.family) return [];
+  const { rows } = await db.query<{ id: number }>(`SELECT product_id AS id FROM (${FAMILIES}) l WHERE family = $1`, [product.family]);
+  if (rows.length < 2) return [];
+  const { products } = await searchProducts(db, { ids: rows.map((r) => r.id), area, limit: 200 }, null);
+  const common = commonName(products.map((p) => p.name));
+  return products.map((p) => ({ id: p.id, label: variantLabel(p.name, common), amount: p.prices.find((x) => x.current)?.amount ?? null }))
+    .sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
 }
 
 /** Même catégorie, même type d'unité, nom proche, et moins cher au kilo, au litre ou à la pièce. */

@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { ListPlus, Tag } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type Product, type Store, type Unit } from "../api";
+import { api, type Product, type Store, type Unit, type Variant } from "../api";
 import { formatKm, formatPack, unitLabel, useApp, useFormat } from "../context";
 import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, useAction } from "../ui";
-import { hasProductPhoto } from "../photos";
-import { AddToListDialog, ProductRow } from "../ProductCard";
+import { photoFor } from "../photos";
+import { AddToListDialog, isSingle, ProductRow } from "../ProductCard";
 import { LoginRequired } from "./Account";
 import { PriceHistory } from "./History";
 
@@ -14,26 +14,29 @@ export function ProductPage() {
   const id = Number(useParams().id);
   const { place } = useApp();
   const f = useFormat();
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<"price" | "list" | null>(null);
   const [notice, setNotice] = useState("");
   const query = useQuery({
-    queryKey: ["product", id, place], queryFn: () => api<{ product: Product; similar: Product[] }>(`/products/${id}`, { query: place }),
+    queryKey: ["product", id, place], queryFn: () => api<{ product: Product; similar: Product[]; variants: Variant[] }>(`/products/${id}`, { query: place }),
   });
   if (query.isPending) return <Loading />;
   if (query.error) return <Empty title="Produit indisponible"><p>{query.error.message}</p><Link className="btn" to="/recherche">Chercher un autre produit</Link></Empty>;
-  const { product, similar } = query.data;
+  const { product, similar, variants } = query.data;
   const current = product.prices.filter((p) => p.current);
   const best = current[0], highest = current.at(-1);
 
   return (
     <>
       <div className="product-head">
-        <figure><ProductImage product={product} promo={best?.promo} />{!product.imageUrl && hasProductPhoto(product.name) && <figcaption className="muted">Photo d'illustration</figcaption>}</figure>
+        <figure><ProductImage product={product} promo={best?.promo} />{!product.imageUrl && photoFor(product) && <figcaption className="muted">Photo d'illustration</figcaption>}</figure>
         <div className="product-title">
           <div><h1>{product.name}</h1>
-            <p className="muted">{[product.brand, formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>
+            <p className="muted">{[product.brand, !isSingle(product) && formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>
           {best && <div className="best"><Price price={best} /><p>chez <b>{best.storeName}</b>{current.length > 1 && ", le moins cher"}</p>
             {best.unitPrice !== best.amount && <p className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</p>}<Freshness price={best} /></div>}
+          {variants.length > 1 && <label>Version<select value={product.id} onChange={(e) => navigate(`/produit/${e.target.value}`, { replace: true })}>
+            {variants.map((v) => <option key={v.id} value={v.id}>{v.label}{v.amount !== null ? ` : ${f.money(v.amount)}` : " : pas de prix"}</option>)}</select></label>}
           <div className="actions">
             <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={20} aria-hidden />Ajouter à une liste</button>
             <button className="btn" onClick={() => setDialog("price")}><Tag size={20} aria-hidden />Signaler un prix</button>

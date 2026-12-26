@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Share2, Trash2, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { api, type Basket, type List, type ListItem, type ListSummary, type Product } from "../api";
+import { api, type Basket, type List, type ListItem, type ListSummary, type Product, type Variant } from "../api";
 import { formatPack, useApp, useFormat } from "../context";
 import { Dialog, Empty, ErrorText, Loading, useAction } from "../ui";
 import { LoginRequired } from "./Account";
@@ -83,17 +83,22 @@ function ItemAdder({ listId }: { listId: string }) {
   const { place } = useApp();
   const f = useFormat();
   const [text, setText] = useState("");
+  // Un article vendu en plusieurs versions : on choisit laquelle avant de l'ajouter.
+  const [choosing, setChoosing] = useState<Product | null>(null);
   const q = text.trim();
   const results = useQuery({ queryKey: ["products", "suggest", q, place], enabled: q.length >= 2,
-    queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, q, limit: 6 } }) });
-  const add = useAction((body: object) => api(`/lists/${listId}/items`, { body }), ["list", "lists", "basket"], () => setText(""));
+    queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, q, grouped: true, limit: 6 } }) });
+  const versions = useQuery({ queryKey: ["product", choosing?.id, place], enabled: !!choosing, queryFn: () => api<{ variants: Variant[] }>(`/products/${choosing!.id}`, { query: place }) });
+  const add = useAction((body: object) => api(`/lists/${listId}/items`, { body }), ["list", "lists", "basket"], () => { setText(""); setChoosing(null); });
   const submit = (e: FormEvent) => { e.preventDefault(); if (q) add.mutate({ label: q }); };
   return (
     <div className="adder">
-      <form className="add-bar" onSubmit={submit}><input value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Ajouter un article" aria-label="Ajouter un article" /><button className="btn" disabled={!q || add.isPending}>Ajouter</button></form>
-      <ErrorText error={add.error} />
-      {q.length >= 2 && results.data && <ul className="suggestions">{results.data.products.map((p) => { const best = p.prices.find((x) => x.current);
-        return <li key={p.id}><button disabled={add.isPending} onClick={() => add.mutate({ productId: p.id })}><span>{p.name} <span className="muted">{[p.brand, formatPack(p.quantity, p.unit)].filter(Boolean).join(", ")}</span></span><b>{best ? `dès ${f.money(best.amount)}` : ""}</b></button></li>; })}
+      <form className="add-bar" onSubmit={submit}><input value={text} maxLength={120} onChange={(e) => { setText(e.target.value); setChoosing(null); }} placeholder="Ajouter un article" aria-label="Ajouter un article" /><button className="btn" disabled={!q || add.isPending}>Ajouter</button></form>
+      <ErrorText error={add.error ?? versions.error} />
+      {choosing && <ul className="suggestions"><li><button onClick={() => setChoosing(null)}><span>Retour</span></button></li>
+        {versions.data?.variants.map((v) => <li key={v.id}><button disabled={add.isPending} onClick={() => add.mutate({ productId: v.id })}><span>{v.label}</span><b>{v.amount !== null ? f.money(v.amount) : ""}</b></button></li>)}</ul>}
+      {!choosing && q.length >= 2 && results.data && <ul className="suggestions">{results.data.products.map((p) => { const best = p.prices.find((x) => x.current);
+        return <li key={p.id}><button disabled={add.isPending} onClick={() => (p.variants ? setChoosing(p) : add.mutate({ productId: p.id }))}><span>{p.variants?.name ?? p.name} <span className="muted">{[p.brand, p.variants ? `${p.variants.count} versions` : formatPack(p.quantity, p.unit)].filter(Boolean).join(", ")}</span></span><b>{best ? `dès ${f.money(best.amount)}` : ""}</b></button></li>; })}
         {!results.data.products.length && <li className="muted">Aucun produit connu. « Ajouter » le note sans prix.</li>}</ul>}
     </div>
   );

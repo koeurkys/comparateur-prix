@@ -29,7 +29,7 @@ export function SearchPage() {
   const maxPrice = f.parseMoney(get("maxPrice"));
   const query = {
     ...place, q, category: get("category"), brand: get("brand"), storeId: get("storeId"), chainId: get("chainId"), maxPrice: maxPrice && maxPrice > 0 ? maxPrice : undefined,
-    maxDistanceKm: position ? get("distance") : "", promoOnly: get("promoOnly"), sort: get("sort"), limit: PAGE, offset: (page - 1) * PAGE,
+    maxDistanceKm: position ? get("distance") : "", promoOnly: get("promoOnly"), sort: get("sort"), grouped: true, limit: PAGE, offset: (page - 1) * PAGE,
   };
   const results = useQuery({
     queryKey: ["products", query], placeholderData: keepPreviousData,
