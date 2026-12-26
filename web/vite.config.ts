@@ -19,7 +19,7 @@ export default defineConfig({
         ],
       },
       // L'API n'est jamais mise en cache hors ligne : un vieux prix y passerait pour un prix actuel.
-      workbox: { navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      workbox: { importScripts: ["/push.js"], navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], globIgnores: ["push.js"] },
     }),
   ],
   server: { port: 5173, proxy: { "/api": "http://localhost:3000" } },

@@ -60,6 +60,9 @@ const SELECT_PRODUCT = `
   SELECT p.id, p.gtin, p.name, p.brand, p.quantity, p.unit, p.image_url, p.is_demo, c.slug, c.name AS category_name
   FROM products p JOIN categories c ON c.id = p.category_id`;
 
+/** Un même code s'écrit avec plus ou moins de zéros devant, selon le lecteur : 012345678905 et 0012345678905. */
+const gtinForms = (code: string) => [8, 12, 13, 14].map((length) => code.replace(/^0+/, "").padStart(length, "0"));
+
 /** Produits retenus par le texte avant le tri par prix, qui dépend de la fraîcheur et se fait ici. */
 const MAX_MATCHES = 3000;
 
@@ -70,7 +73,7 @@ export async function searchProducts(db: Db, f: SearchFilters, position: Positio
   let order = "p.name, p.id";
 
   const q = f.q?.trim();
-  if (q && /^\d{8,14}$/.test(q)) where.push(`p.gtin = ${bind(q)}`);
+  if (q && /^\d{8,14}$/.test(q)) where.push(`p.gtin = ANY(${bind(gtinForms(q))})`);
   else if (q) {
     const text = `normalize_text(${bind(q)})`;
     // Chaque mot doit apparaître (même au milieu d'un mot), ou l'ensemble doit ressembler au nom : « chocolta ».

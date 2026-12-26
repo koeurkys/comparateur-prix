@@ -8,6 +8,7 @@ import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, useA
 import { hasProductPhoto } from "../photos";
 import { AddToListDialog, ProductRow } from "../ProductCard";
 import { LoginRequired } from "./Account";
+import { FollowButton } from "./Follow";
 import { PriceHistory } from "./History";
 
 export function ProductPage() {
@@ -36,6 +37,7 @@ export function ProductPage() {
             {best.unitPrice !== best.amount && <p className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</p>}<Freshness price={best} /></div>}
           <div className="actions">
             <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={20} aria-hidden />Ajouter à une liste</button>
+            <FollowButton product={product} onDone={setNotice} />
             <button className="btn" onClick={() => setDialog("price")}><Tag size={20} aria-hidden />Signaler un prix</button>
           </div>
         </div>

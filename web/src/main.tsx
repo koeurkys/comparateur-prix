@@ -11,6 +11,7 @@ import { registerSW } from "virtual:pwa-register";
 import { ApiError } from "./api";
 import { AppProvider, useApp } from "./context";
 import { AccountPage } from "./pages/Account";
+import { EventsPage, FollowPage, useNotifications } from "./pages/Follow";
 import { HomePage } from "./pages/Home";
 import { JoinPage, ListPage, ListsPage } from "./pages/Lists";
 import { NewProductPage, ProductPage } from "./pages/Product";
@@ -45,6 +46,7 @@ const NAV = [
 function Shell() {
   const { config, settings, updateSettings } = useApp();
   const { pathname } = useLocation();
+  const unread = !!useNotifications().data?.unread;
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <>
@@ -54,7 +56,7 @@ function Shell() {
           <Link to="/" className="brand">Comparateur de prix</Link>
           <SearchBox />
           <nav aria-label="Navigation principale">
-            {NAV.map(({ to, label, icon: Icon, mobile, desktop }) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => [isActive && "active", mobile && "mobile", desktop && "desktop"].filter(Boolean).join(" ")}><Icon size={24} aria-hidden /><span>{label}</span></NavLink>)}
+            {NAV.map(({ to, label, icon: Icon, mobile, desktop }) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => [isActive && "active", mobile && "mobile", desktop && "desktop"].filter(Boolean).join(" ")}><Icon size={24} aria-hidden />{to === "/compte" && unread && <span className="dot-new"><span className="sr">Nouvelles alertes, </span></span>}<span>{label}</span></NavLink>)}
           </nav>
           {config.areas.length > 1
             ? <label className="area"><span className="sr">Île ou ville</span>
@@ -82,6 +84,8 @@ function Shell() {
             <Route path="/metiers" element={<TradesAdminPage />} />
             <Route path="/enseignes" element={<SellersPage />} />
             <Route path="/compte" element={<AccountPage />} />
+            <Route path="/suivi" element={<FollowPage />} />
+            <Route path="/calendrier" element={<EventsPage />} />
             <Route path="/releves" element={<ReviewsPage />} />
             <Route path="*" element={<Empty title="Cette page n'existe pas"><Link className="btn primary" to="/">Revenir à l'accueil</Link></Empty>} />
           </Routes>
