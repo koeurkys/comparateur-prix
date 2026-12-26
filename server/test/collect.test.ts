@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getProduct } from "../src/catalog.js";
 import { crawlDelay, robotsRules } from "../src/collect/robots.js";
-import { collectSite } from "../src/collect/run.js";
+import { collectSite, collectStatus, passOver } from "../src/collect/run.js";
 import { modelOf, packSize, type Site, SITES } from "../src/collect/sites.js";
 import { createPool, type Db, migrate } from "../src/db.js";
 
@@ -224,5 +224,16 @@ describe("collecte", () => {
     const products = (await db.query("SELECT id, name, gtin, model FROM products WHERE model IS NOT NULL")).rows;
     expect(products).toMatchObject([{ gtin: "8806096108420", model: "DB476TXS", name: "LG Lave-vaisselle 60 cm (DB476TXS)" }]);
     expect((await getProduct(db, products[0].id, null)).prices.map((p) => [p.storeName, p.amount])).toEqual([["Tahiti Ménager, boutique en ligne", 124900], ["TESA, boutique en ligne", 159900]]);
+  });
+  it("garde la raison d'un refus, puis l'efface quand le site répond", async () => {
+    const log = { info: () => {}, error: () => {} }, signal = new AbortController().signal;
+    const status = async () => (await collectStatus(db)).find((s) => s.name === "Site adopt.pf");
+    const robots = pages[`${base}/robots.txt`]!;
+    pages[`${base}/robots.txt`] = 403;
+    await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
+    expect(await status()).toMatchObject({ pages: 0, prices: 0, lastError: expect.stringContaining("403") });
+    pages[`${base}/robots.txt`] = robots;
+    await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
+    expect(await status()).toMatchObject({ pages: 2, pagesRead: 2, prices: 2, lastError: null });
   });
 });

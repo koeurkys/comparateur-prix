@@ -10,6 +10,7 @@ import { z, ZodError } from "zod";
 import * as auth from "./auth.js";
 import { Cache } from "./cache.js";
 import * as catalog from "./catalog.js";
+import { collectStatus } from "./collect/run.js";
 import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
 import { upcomingEvents } from "./events.js";
@@ -114,6 +115,9 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
     await db.query("SELECT 1");
     return { ok: true };
   });
+
+  // Ce que la collecte lit est déjà public : son état l'est aussi, et le contrôle de la nuit s'en sert.
+  app.get("/api/collect", async () => ({ sites: await collectStatus(db) }));
 
   // --- Comptes ---
   const newPassword = z.string().min(10, "Le mot de passe doit contenir au moins 10 caractères.").max(200)
