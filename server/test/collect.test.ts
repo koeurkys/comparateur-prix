@@ -59,8 +59,13 @@ describe("lecture des pages", () => {
   });
   it("sépare les teintes d'un même article Adopt", () => {
     const shade = (sku: string, price: string) => ({ "@type": "Product", name: `Fard - ${sku.slice(-2)}`, sku, offers: { "@type": "Offer", priceSpecification: [{ price, priceCurrency: "XPF", valueAddedTaxIncluded: true }] } });
-    const html = `<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "ProductGroup", sku: "1", hasVariant: [shade("3701429841140", "1160"), shade("3701429841157", "1260")] }] })}</script>`;
-    expect(adopt.parse(html)).toMatchObject([{ gtin: "3701429841140", amount: 1160 }, { gtin: "3701429841157", amount: 1260 }]);
+    const group = `<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "ProductGroup", sku: "1", hasVariant: [shade("3701429841140", "1160"), shade("3701429841157", "1260")] }] })}</script>`;
+    const form = (...stock: [string, boolean][]) => `<form class="variations_form" data-product_variations="${JSON.stringify(stock.map(([sku, is_in_stock]) => ({ sku, is_in_stock, availability_html: '<p class="stock">' }))).replace(/"/g, "&quot;")}">`;
+    expect(adopt.parse(group + form(["3701429841140", true], ["3701429841157", true]))).toMatchObject([{ gtin: "3701429841140", amount: 1160 }, { gtin: "3701429841157", amount: 1260 }]);
+    // Une teinte en rupture n'a plus de prix, et sans stock lisible on ne retient rien.
+    expect(adopt.parse(group + form(["3701429841140", false], ["3701429841157", true]))).toMatchObject([{ amount: null }, { amount: 1260 }]);
+    expect(() => adopt.parse(group)).toThrow();
+    expect(() => adopt.parse(group + form(["3701429841157", true], ["3701429841140", true]))).toThrow();
   });
   it("compte un coffret à la pièce", () => {
     expect(packSize("Lait 1,5 L")).toEqual({ quantity: 1500, unit: "ml" });
