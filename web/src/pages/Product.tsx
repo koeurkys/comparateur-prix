@@ -30,7 +30,7 @@ export function ProductPage() {
   return (
     <>
       <div className="product-head">
-        <figure><ProductImage product={product} promo={best?.promo} /><PhotoCaption product={product} /></figure>
+        <figure><ProductImage product={product} sizes="640px" promo={best?.promo} /><PhotoCaption product={product} /></figure>
         <div className="product-title">
           <div><h1>{product.name}</h1>
             <p className="muted">{[product.brand, !isSingle(product) && formatPack(product.quantity, product.unit), product.categoryName].filter(Boolean).join(", ")}</p></div>

@@ -19,7 +19,9 @@ export default defineConfig({
         ],
       },
       // L'API n'est jamais mise en cache hors ligne : un vieux prix y passerait pour un prix actuel.
-      workbox: { importScripts: ["/push.js"], navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], globIgnores: ["push.js"] },
+      workbox: { importScripts: ["/push.js"], navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], globIgnores: ["push.js"],
+        // Une photo déjà vue s'affiche tout de suite, puis se met à jour en arrière-plan.
+        runtimeCaching: [{ urlPattern: /\/photos\/.+\.webp$/, handler: "StaleWhileRevalidate", options: { cacheName: "photos", expiration: { maxEntries: 400 } } }] },
     }),
   ],
   server: { port: 5173, proxy: { "/api": "http://localhost:3000" } },

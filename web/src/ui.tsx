@@ -17,10 +17,10 @@ export function Freshness({ price }: { price: Product["prices"][0] }) {
   return <span className={`status ${price.status}`} title={hint}><Icon size={14} aria-hidden /><span>{short} {ago(price.lastVerifiedAt)}</span></span>;
 }
 
-export function ProductImage({ product, promo }: { product: Product; promo?: Product["prices"][0]["promo"] }) {
+export function ProductImage({ product, promo, sizes }: { product: Product; sizes?: string; promo?: Product["prices"][0]["promo"] }) {
   return (
     <div className={`product-image${product.imageUrl ? " real" : ""}`}>
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <ProductPhoto product={product} />}
+      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <ProductPhoto product={product} sizes={sizes} />}
       {promo && <span className="promo-badge">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
     </div>
   );

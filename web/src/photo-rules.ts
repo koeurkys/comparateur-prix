@@ -59,7 +59,7 @@ const BY_AISLE: Record<string, Rule[]> = {
   hygiene: [
     [/dentifrice|brosse a dents/, "toothpaste"], [/coffret|cadeau|calendrier/, "gift"], [/bougie/, "candle"], [/diffuseur/, "diffuser"], [/huiles? essentielle/, "essentialoil"], [/pinceau/, "makeup"], [/shampoing solide/, "shampoobar"], [/shampoing/, "shampoo"],
     [/deodorant/, "deodorant"], [/brume/, "bodymist"], [/fond de teint/, "foundation|makeup"], [/mascara/, "mascara|makeup"], [/vernis/, "nailpolish"], [/rouge a levres|gloss/, "lipstick|makeup"], [/eyeliner|fard|poudre|palette|crayon|ombre a paup|brow/, "makeup"],
-    [/^savon/, "soap"], [/creme|karite|baume/, "cream"], [/lait corps|lotion/, "lotion"], [/gel (douche|lavant)|huile de douche|\bdouche\b/, "showergel|bath"], [/douche|gommage|exfoliant|lavant/, "bath"],
+    [/savon de marseille/, "marseille"], [/^savon/, "soap"], [/creme|karite|baume/, "cream"], [/lait corps|lotion/, "lotion"], [/gel (douche|lavant)|huile de douche|\bdouche\b/, "showergel|bath"], [/douche|gommage|exfoliant|lavant/, "bath"],
     [/parfum\b|cologne|toilette/, "perfume"],
   ],
   "high-tech": [

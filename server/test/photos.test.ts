@@ -10,6 +10,7 @@ const photo = (name: string, category: string) => photoFor({ id: 0, name, catego
 it("chaque photo existe et cite sa source", () => {
   for (const name of names) {
     expect(existsSync(fileURLToPath(new URL(`../../web/public/photos/${name}.webp`, import.meta.url))), name).toBe(true);
+    expect(existsSync(fileURLToPath(new URL(`../../web/public/photos/petites/${name}.webp`, import.meta.url))), name).toBe(true);
     const credit = (credits as Record<string, { page: string; license: string; licenseUrl: string; author?: string }>)[name];
     expect(credit?.page && credit.licenseUrl, name).toMatch(/^https:/);
     if (credit!.license.startsWith("CC BY")) expect(credit!.author, name).toBeTruthy();

@@ -448,6 +448,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   if (hasWeb) await app.register(fastifyStatic, { root: webDir, setHeaders: (res, path) => {
     // Vite met une empreinte dans le nom de ces fichiers : ils ne changent jamais.
     if (path.includes("/assets/")) res.header("cache-control", "public, max-age=31536000, immutable");
+    // Les photos changent rarement, mais gardent leur nom.
+    else if (path.endsWith(".webp")) res.header("cache-control", "public, max-age=604800, stale-while-revalidate=2592000");
   } });
   app.setNotFoundHandler((req, reply) => {
     if (hasWeb && req.method === "GET" && !req.url.startsWith("/api/")) return reply.sendFile("index.html");
