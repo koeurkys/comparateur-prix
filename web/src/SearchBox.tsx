@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { ScanButton } from "./Scanner";
 
 /** Sur la page de résultats, la recherche suit la saisie et garde les filtres. Ailleurs, elle attend la validation. */
 export function SearchBox({ className = "" }: { className?: string }) {
@@ -30,6 +31,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
     <form className={`search ${className}`} role="search" onSubmit={submit}>
       <Search size={22} aria-hidden />
       <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Riz, coiffeur, code-barres…" aria-label="Produit, marque ou code-barres" enterKeyHint="search" />
+      <ScanButton />
     </form>
   );
 }

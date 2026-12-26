@@ -12,10 +12,13 @@ import { Cache } from "./cache.js";
 import * as catalog from "./catalog.js";
 import type { Db } from "./db.js";
 import { AppError } from "./errors.js";
+import { upcomingEvents } from "./events.js";
+import * as follows from "./follows.js";
 import * as lists from "./lists.js";
 import { Quota } from "./quota.js";
 import { registerServices } from "./services/routes.js";
 import { compareSellers } from "./sellers.js";
+import { localDate } from "./prices/freshness.js";
 import { reviewPrice, submitPrice } from "./prices/ingest.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
@@ -62,6 +65,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
       directives: {
         // Les images de produits et les tuiles de carte viennent d'autres sites, toujours en HTTPS.
         "img-src": ["'self'", "data:", "https:"],
+        // Le lecteur de codes-barres est un module WebAssembly servi par l'application.
+        "script-src": ["'self'", "'wasm-unsafe-eval'"],
         "style-src": ["'self'", "'unsafe-inline'"],
         "font-src": ["'self'", "data:"],
         "upgrade-insecure-requests": process.env.NODE_ENV === "production" ? [] : null,
@@ -96,8 +101,8 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
 
   app.decorateRequest("user", null);
   app.addHook("onRequest", async (req, reply) => {
-    // L'interface n'utilise que la position, jamais la caméra ni le micro.
-    reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(self)");
+    // La position sert aux distances, la caméra à lire un code-barres. Jamais le micro.
+    reply.header("permissions-policy", "camera=(self), microphone=(), geolocation=(self)");
     if (!isApi(req)) return;
     // Aucune réponse personnelle ne doit rester dans un cache intermédiaire. Les photos publiques remplacent cette valeur.
     reply.header("cache-control", "no-store");
@@ -300,6 +305,77 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   });
 
   registerServices(app, db, cache, { strict, writes, images });
+
+  // --- Suivi et alertes ---
+  app.get("/api/follows", async (req) => ({ follows: await follows.myFollows(db, auth.requireUser(req).id) }));
+  app.post("/api/follows", writes, async (req, reply) => {
+    const user = auth.requireUser(req);
+    const body = z.object({ productId: id, area: text(80, "L'île"), target: amount.nullable().default(null) }).parse(req.body);
+    await follows.follow(db, user.id, body.productId, body.area, body.target);
+    return reply.code(201).send({ ok: true });
+  });
+  app.delete("/api/follows/:id", async (req) => {
+    await follows.unfollow(db, auth.requireUser(req).id, params(req));
+    return { ok: true };
+  });
+  app.get("/api/notifications", async (req) => {
+    const user = auth.requireUser(req);
+    const [messages, unread, settings] = await Promise.all([
+      db.query(`SELECT id, kind, title, body, url, created_at AS "createdAt", read_at IS NOT NULL AS read FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 50`, [user.id]),
+      db.query("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL", [user.id]),
+      db.query("SELECT remind_events FROM users WHERE id = $1", [user.id]),
+    ]);
+    return { notifications: messages.rows, unread: unread.rows[0].count, remindEvents: settings.rows[0].remind_events };
+  });
+  app.post("/api/notifications/read", writes, async (req) => {
+    const user = auth.requireUser(req);
+    // On ne marque que ce que la personne a sous les yeux, pas une alerte arrivée entre-temps.
+    const { upTo } = z.object({ upTo: z.number().int().positive() }).parse(req.body);
+    await db.query("UPDATE notifications SET read_at = now() WHERE user_id = $1 AND id <= $2 AND read_at IS NULL", [user.id, upTo]);
+    return { ok: true };
+  });
+  app.get("/api/push/key", async (req) => {
+    auth.requireUser(req);
+    return { key: (await follows.pushKeys(db)).publicKey };
+  });
+  app.post("/api/push/subscribe", writes, async (req, reply) => {
+    const user = auth.requireUser(req);
+    const body = z.object({
+      endpoint: z.string().max(1000).refine(follows.isPushService, "Ce navigateur n'est pas pris en charge."),
+      keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}=*$/), auth: z.string().regex(/^[\w-]{16,40}=*$/) }),
+    }).parse(req.body);
+    await follows.subscribe(db, user.id, { endpoint: body.endpoint, ...body.keys });
+    return reply.code(201).send({ ok: true });
+  });
+  // Sans compte : après une déconnexion, l'appareil doit encore pouvoir se désinscrire. L'adresse est secrète.
+  app.post("/api/push/unsubscribe", writes, async (req) => {
+    await db.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [z.object({ endpoint: z.string().max(1000) }).parse(req.body).endpoint]);
+    return { ok: true };
+  });
+
+  // --- Calendrier ---
+  app.get("/api/events", async () => {
+    const { timezone } = (await db.query("SELECT timezone FROM regions ORDER BY id LIMIT 1")).rows[0];
+    return { events: await upcomingEvents(db, localDate(new Date(), timezone)) };
+  });
+  app.post("/api/events/reminders", writes, async (req) => {
+    const user = auth.requireUser(req);
+    await db.query("UPDATE users SET remind_events = $2 WHERE id = $1", [user.id, z.object({ enabled: z.boolean() }).parse(req.body).enabled]);
+    return { ok: true };
+  });
+  app.post("/api/admin/events", async (req, reply) => {
+    auth.requireAdmin(req);
+    const body = z.object({ name: text(80, "Le nom"), startsOn: day, endsOn: day.nullable().default(null) })
+      .refine((b) => !b.endsOn || b.endsOn >= b.startsOn, "La fin doit suivre le début.").parse(req.body);
+    const { rowCount } = await db.query("INSERT INTO events (name, starts_on, ends_on) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [body.name, body.startsOn, body.endsOn]);
+    if (!rowCount) throw new AppError(409, "Cet événement existe déjà.");
+    return reply.code(201).send({ ok: true });
+  });
+  app.delete("/api/admin/events/:id", async (req) => {
+    auth.requireAdmin(req);
+    await db.query("DELETE FROM events WHERE id = $1", [params(req)]);
+    return { ok: true };
+  });
 
   // --- Listes ---
   app.get("/api/lists", async (req) => ({ lists: await lists.myLists(db, auth.requireUser(req).id) }));

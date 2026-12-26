@@ -8,6 +8,7 @@ import { Dialog, Empty, ErrorText, Freshness, Loading, Price, ProductImage, useA
 import { photoFor } from "../photos";
 import { AddToListDialog, isSingle, ProductRow } from "../ProductCard";
 import { LoginRequired } from "./Account";
+import { FollowButton } from "./Follow";
 import { PriceHistory } from "./History";
 
 export function ProductPage() {
@@ -39,6 +40,7 @@ export function ProductPage() {
             {variants.map((v) => <option key={v.id} value={v.id}>{v.label}{v.amount !== null ? ` : ${f.money(v.amount)}` : " : pas de prix"}</option>)}</select></label>}
           <div className="actions">
             <button className="btn primary" onClick={() => setDialog("list")}><ListPlus size={20} aria-hidden />Ajouter à une liste</button>
+            <FollowButton product={product} onDone={setNotice} />
             <button className="btn" onClick={() => setDialog("price")}><Tag size={20} aria-hidden />Signaler un prix</button>
           </div>
         </div>
