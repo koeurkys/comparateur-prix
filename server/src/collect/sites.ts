@@ -4,6 +4,10 @@ export interface CollectedItem {
   name: string;
   brand: string;
   gtin: string | null;
+  /** Référence du fabricant, sans espace ni ponctuation : elle relie un même appareil vendu par deux magasins. */
+  model?: string | null;
+  /** Rayon de l'article, sinon celui du site. */
+  category?: string;
   quantity: number;
   unit: "g" | "ml" | "piece";
   amount: number | null;
@@ -15,6 +19,8 @@ export interface Site {
   category: string;
   origin: string;
   sitemap: string;
+  /** Nombre de jours entre deux lectures d'une page, un par défaut. Un prix reste « vérifié » sept jours. */
+  every?: number;
   /** Adresses à lire : fiches produit, ou sous-plans du site. */
   isProduct: (url: string) => boolean;
   isSitemap: (url: string) => boolean;
@@ -96,21 +102,95 @@ function parseAdopt(html: string): CollectedItem[] {
   return shades.map((s, i) => adoptItem(s, stock[i].is_in_stock === true));
 }
 
-function adoptItem(product: any, onSale: boolean): CollectedItem {
+/** Prix et prix barré d'une fiche WooCommerce. */
+function wooPrice(product: any, onSale: boolean): Pick<CollectedItem, "amount" | "regularAmount"> {
   const offers = [product.offers].flat().filter(Boolean);
   if (offers.length !== 1 || offers[0]["@type"] !== "Offer") throw new Error("Offre inattendue.");
   const prices = [offers[0].priceSpecification].flat().filter(Boolean);
   const isList = (p: any) => String(p.priceType ?? "").endsWith("ListPrice");
   const sale = prices.find((p) => !isList(p)), list = prices.find(isList);
   if (onSale && (sale?.priceCurrency !== "XPF" || sale.valueAddedTaxIncluded !== true)) throw new Error("Prix absent, ou pas en francs Pacifique TTC.");
-  const name = decode(String(product.name));
   const amount = onSale ? wholeAmount(sale.price) : null;
   const regular = list && amount !== null ? wholeAmount(list.price) : null;
+  return { amount, regularAmount: regular !== null && amount !== null && regular > amount ? regular : null };
+}
+
+function adoptItem(product: any, onSale: boolean): CollectedItem {
+  const name = decode(String(product.name));
   const sku = String(product.sku ?? "");
   return {
-    externalId: sku || String(product.url), name, brand: "Adopt", gtin: /^\d{13}$/.test(sku) ? sku : null, ...packSize(name),
-    amount, regularAmount: regular !== null && amount !== null && regular > amount ? regular : null,
+    externalId: sku || String(product.url), name, brand: "Adopt", gtin: /^\d{13}$/.test(sku) ? sku : null, ...packSize(name), ...wooPrice(product, onSale),
   };
+}
+
+/** Un code-barres dont le dernier chiffre ne correspond pas aux autres est mal saisi. */
+function validGtin(code: unknown): string | null {
+  if (typeof code !== "string" || !/^(\d{8}|\d{12,14})$/.test(code)) return null;
+  const sum = [...code].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+  return sum % 10 === 0 ? code : null;
+}
+const compact = (s: string) => s.toUpperCase().replace(/[^A-Z\d]/g, "");
+/** « FC9333/09 - FC9331 » donne « FC933309 ». Un numéro seul ou un mot ne suffit pas à reconnaître un appareil. */
+export function modelOf(reference: string): string | null {
+  const model = compact(reference.trim().split(/\s/)[0] ?? "");
+  return model.length >= 6 && /[A-Z]/.test(model) && /\d/.test(model) ? model : null;
+}
+const REFURBISHED = /\(REC\)|reconditionn/i;
+const SHOWROOM = /mod[èe]le d.expo/i;
+
+/** Appareil neuf ou non, avec sa référence dans le nom. Seul un neuf se compare à celui d'un autre magasin. */
+function appliance(name: string, reference: string, gtin: unknown): Pick<CollectedItem, "name" | "gtin" | "model" | "quantity" | "unit"> {
+  const refurbished = REFURBISHED.test(`${reference} ${name}`), used = refurbished || SHOWROOM.test(name);
+  const shown = reference.replace(/\(REC\)/i, "").trim();
+  const details = [refurbished && !/reconditionn/i.test(name) ? "reconditionné" : "", shown && !compact(name).includes(compact(shown.split(/\s/)[0]!)) ? shown : ""].filter(Boolean);
+  return {
+    name: details.length ? `${name} (${details.join(", ")})` : name,
+    gtin: used ? null : validGtin(gtin), model: used ? null : modelOf(shown), quantity: 1, unit: "piece",
+  };
+}
+
+function parseTesa(html: string): CollectedItem[] {
+  const info = /\bdata-product-tracking-info="([^"]*)"/.exec(html), id = /name="product_id" value="(\d+)"/.exec(html);
+  if (!info || !id) throw new Error("Fiche produit introuvable.");
+  const product = JSON.parse(decode(info[1]!));
+  const shown = /itemprop="price"[^>]*>\s*([\d.]+)\s*</.exec(html);
+  if (product.currency !== "XPF" || !shown) throw new Error("Prix absent, ou pas en francs Pacifique.");
+  const [, reference, name] = /^\[([^\]]+)\]\s*(.+)$/.exec(decode(String(product.item_name))) ?? [];
+  const category = String(product.item_category ?? "");
+  // Pièces détachées, réparations et forfaits de pose ne se comparent pas à des produits.
+  if (!reference || !name || /\bSAV\b/.test(category) || /^(forfait|frais|entretien|main d'œuvre|main d'oeuvre)\b/i.test(name)) return [];
+  const onSale = /\bid="add_to_cart"/.test(html);
+  // Odoo garde le prix barré dans la page, masqué par « d-none » quand il n'y a pas de remise.
+  const list = [...html.matchAll(/<span\b[^>]*itemprop="listPrice"[^>]*>\s*<span class="oe_currency_value">([^<]*)</g)].find((m) => !/\bd-none\b/.test(m[0]));
+  const price = wholeAmount(shown[1]), regular = list ? wholeAmount(decode(list[1]!).replace(/\s/g, "")) : null;
+  // Les données de suivi portent le prix hors remise : il doit être le prix affiché, ou le prix barré.
+  if (![price, regular].includes(Number(product.price))) throw new Error("Prix différent de celui affiché.");
+  const brand = /data-attribute_name="Marque"[\s\S]{0,1500}?data-value_name="([^"]+)"/.exec(html);
+  const maker = brand ? decode(brand[1]!) : "";
+  return [{
+    // La marque saisie est parfois celle d'un autre article : on ne la retient que si le nom la confirme.
+    externalId: id[1]!, brand: maker && compact(name).includes(compact(maker)) ? maker : "", ...appliance(name, reference, product.item_id),
+    category: /ustensiles|couture|h[ôo]tel/i.test(category) ? "maison" : undefined,
+    // Sur un appareil reconditionné, le prix barré est celui du neuf : ce n'est pas une promotion.
+    amount: onSale ? price : null, regularAmount: onSale && regular !== null && regular > price && !REFURBISHED.test(`${reference} ${name}`) ? regular : null,
+  }];
+}
+
+const HOME = /product_cat-(meubles|mobilier|canapes|literie|autres|ustensiles|barbecues)/;
+function parseTahitiMenager(html: string): CollectedItem[] {
+  const product = jsonScripts(html, "application/ld+json").flatMap((j) => j?.["@graph"] ?? [j]).find((j) => j?.["@type"] === "Product");
+  const page = /<div\b[^>]*\bid="product-(\d+)"[^>]*>/.exec(html);
+  if (!product || !page) throw new Error("Fiche produit introuvable.");
+  const offer = [product.offers].flat()[0];
+  // Une plage de prix, selon la taille ou la couleur, ne donne pas le prix d'un article précis.
+  if (offer?.["@type"] === "AggregateOffer") return [];
+  if (!offer?.availability) throw new Error("Stock non indiqué.");
+  // Le site encode deux fois ses textes.
+  const text = (value: unknown) => decode(decode(String(value ?? "")));
+  return [{
+    externalId: page[1]!, brand: text(product.brand?.name), ...appliance(text(product.name), text(product.sku), product.gtin ?? product.sku),
+    category: HOME.test(page[0]) ? "maison" : undefined, ...wooPrice(product, /InStock$/.test(offer.availability)),
+  }];
 }
 
 export const SITES: Site[] = [
@@ -121,5 +201,14 @@ export const SITES: Site[] = [
   {
     source: "site-adopt", store: "Adopt, boutique en ligne", category: "hygiene", origin: "https://www.adopt.pf", sitemap: "https://www.adopt.pf/sitemap_index.xml",
     isProduct: (u) => /^https:\/\/www\.adopt\.pf\/product\/[^/?#]+\/$/.test(u), isSitemap: (u) => /^https:\/\/www\.adopt\.pf\/product-sitemap\d*\.xml$/.test(u), parse: parseAdopt,
+  },
+  {
+    source: "site-tesa", store: "TESA, boutique en ligne", category: "high-tech", origin: "https://www.tesa.pf", sitemap: "https://www.tesa.pf/sitemap.xml", every: 2,
+    isProduct: (u) => /^https:\/\/www\.tesa\.pf\/shop\/[^/?#]+-\d+$/.test(u), isSitemap: () => false, parse: parseTesa,
+  },
+  {
+    // Son robots.txt demande dix secondes entre deux pages : un passage complet prend environ trois heures.
+    source: "site-tahitimenager", store: "Tahiti Ménager, boutique en ligne", category: "high-tech", origin: "https://www.tahitimenager.pf", sitemap: "https://www.tahitimenager.pf/sitemap_index.xml", every: 4,
+    isProduct: (u) => /^https:\/\/www\.tahitimenager\.pf\/produit\/[^/?#]+\/$/.test(u), isSitemap: (u) => /^https:\/\/www\.tahitimenager\.pf\/product-sitemap\d*\.xml$/.test(u), parse: parseTahitiMenager,
   },
 ];

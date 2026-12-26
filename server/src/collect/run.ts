@@ -1,11 +1,11 @@
 import type { Db } from "../db.js";
 import { confirmPrice, submitPrice, withdrawPrice } from "../prices/ingest.js";
-import { robotsRules } from "./robots.js";
+import { crawlDelay, robotsRules } from "./robots.js";
 import { type CollectedItem, decode, type Site } from "./sites.js";
 
 export const AGENT = "comparateur-prix-bot";
-/** Une page est relue quand son dernier passage date de plus de 20 heures : une fois par jour, même si l'heure glisse. */
-const STALE = "20 hours";
+/** Une page est relue un peu avant l'échéance (20 heures pour un jour) : le rythme tient même si l'heure glisse. */
+const staleAfter = (site: Site) => `${(site.every ?? 1) * 24 - 4} hours`;
 const MAX_BYTES = 5_000_000;
 const MAX_FAILURES = 5;
 
@@ -25,7 +25,9 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => {
 
 /** Lit les pages d'un site qui n'ont pas été vues aujourd'hui. Rien à faire : renvoie null, sans contacter le site. */
 export async function collectSite(db: Db, site: Site, options: CollectOptions = {}): Promise<CollectReport | null> {
-  const { delayMs = 2_000, signal } = options;
+  const { signal } = options;
+  let delayMs = options.delayMs ?? 2_000;
+  const stale = staleAfter(site);
   const get = async (url: string) => {
     const res = await (options.fetch ?? fetch)(url, {
       headers: { "user-agent": `${AGENT}/1.0`, accept: "text/html,application/xml,text/plain" },
@@ -49,12 +51,13 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
   const store = (await db.query("SELECT id FROM stores WHERE name = $1", [site.store])).rows[0]?.id as number | undefined;
   if (!store) return null;
   const known = (await db.query(
-    `SELECT count(*)::int AS total, count(*) FILTER (WHERE checked_at IS NULL OR checked_at < now() - interval '${STALE}')::int AS due FROM collected_pages WHERE source_id = $1`, [sourceId])).rows[0];
+    `SELECT count(*)::int AS total, count(*) FILTER (WHERE checked_at IS NULL OR checked_at < now() - interval '${stale}')::int AS due FROM collected_pages WHERE source_id = $1`, [sourceId])).rows[0];
   if (known.total && !known.due) return null;
 
   // Sans robots.txt lisible, on ne visite rien, sauf s'il n'existe pas.
   const robots = await get(`${site.origin}/robots.txt`).catch((err) => { if (err instanceof HttpError && [404, 410].includes(err.status)) return ""; throw err; });
   const allowed = robotsRules(robots, AGENT);
+  if (options.delayMs === undefined) delayMs = Math.max(delayMs, crawlDelay(robots, AGENT));
   const canVisit = (url: string) => { const u = new URL(url); return allowed(u.pathname + u.search); };
 
   const locations = async (url: string) => {
@@ -63,8 +66,10 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
     return [...(await get(url)).matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => decode(m[1]!));
   };
   const pages = new Set<string>();
-  for (const map of (await locations(site.sitemap)).filter(site.isSitemap))
-    for (const url of await locations(map)) if (site.isProduct(url) && canVisit(url)) pages.add(url);
+  const add = (urls: string[]) => { for (const url of urls) if (site.isProduct(url) && canVisit(url)) pages.add(url); };
+  const index = await locations(site.sitemap);
+  add(index);
+  for (const map of index.filter(site.isSitemap)) add(await locations(map));
   if (!pages.size || pages.size < known.total / 2) throw new Error(`Plan du site incomplet : ${pages.size} pages, contre ${known.total} connues.`);
 
   const report: CollectReport = { source: site.source, read: 0, prices: 0, withdrawn: 0, failures: [] };
@@ -77,7 +82,7 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
   for (const { url } of (await db.query("SELECT url FROM collected_pages WHERE source_id = $1 AND NOT url = ANY($2)", [sourceId, [...pages]])).rows) await forget(url);
 
   const due = (await db.query(
-    `SELECT url FROM collected_pages WHERE source_id = $1 AND (checked_at IS NULL OR checked_at < now() - interval '${STALE}') ORDER BY checked_at NULLS FIRST, url`, [sourceId])).rows;
+    `SELECT url FROM collected_pages WHERE source_id = $1 AND (checked_at IS NULL OR checked_at < now() - interval '${stale}') ORDER BY checked_at NULLS FIRST, url`, [sourceId])).rows;
   let inARow = 0;
   for (const { url } of due) {
     await wait(delayMs, signal);
@@ -88,7 +93,7 @@ export async function collectSite(db: Db, site: Site, options: CollectOptions = 
       try { items = site.parse(html); } catch (err) { throw new PageError(`${err instanceof Error ? err.message : err} (${url})`); }
       const seen: number[] = [];
       for (const item of items) {
-        const productId = await productFor(db, sourceId, url, site.category, item);
+        const productId = await productFor(db, sourceId, url, item.category ?? site.category, item);
         if (!productId) continue;
         seen.push(productId);
         if (item.amount === null) { report.withdrawn += await withdrawPrice(db, productId, store, sourceId); continue; }
@@ -127,22 +132,35 @@ async function productFor(db: Db, sourceId: number, url: string, category: strin
   const linked = (await db.query(
     `UPDATE collected_products SET page_url = $3 WHERE source_id = $1 AND external_id = $2 RETURNING product_id`, [sourceId, item.externalId, url])).rows[0];
   if (linked) {
-    // Le nom suit celui du site, sauf si un autre produit le porte déjà. Un produit ajouté par une personne garde le sien.
+    // Le nom suit celui du site, sauf si un autre produit le porte déjà. Un produit ajouté par une personne, ou aussi vendu par un magasin inscrit avant, garde le sien.
     await db.query(
-      `UPDATE products p SET name = $2 WHERE id = $1 AND name <> $2 AND created_by IS NULL AND NOT EXISTS (
+      `UPDATE products p SET name = $2 WHERE id = $1 AND name <> $2 AND created_by IS NULL
+         AND NOT EXISTS (SELECT 1 FROM collected_products c WHERE c.product_id = p.id AND c.source_id < $3) AND NOT EXISTS (
          SELECT 1 FROM products o WHERE o.id <> p.id AND normalize_text(o.name) = normalize_text($2) AND normalize_text(o.brand) = normalize_text(p.brand) AND o.quantity = p.quantity AND o.unit = p.unit)`,
-      [linked.product_id, item.name]);
+      [linked.product_id, item.name, sourceId]);
     return linked.product_id;
   }
   // Un article en rupture que l'on n'a jamais vu en vente n'apporte aucun prix.
   if (item.amount === null) return null;
-  const identity = [item.name, item.brand, item.quantity, item.unit, item.gtin];
-  await db.query(
-    `INSERT INTO products (name, brand, category_id, quantity, unit, gtin)
-     SELECT $1, $2, id, $3, $4, $5 FROM categories WHERE slug = $6 ON CONFLICT DO NOTHING`, [...identity, category]);
-  const product = (await db.query(
-    `SELECT id FROM products WHERE NOT is_demo AND (gtin = $5 OR (normalize_text(name) = normalize_text($1) AND normalize_text(brand) = normalize_text($2) AND quantity = $3 AND unit = $4))
-     ORDER BY gtin = $5 DESC NULLS LAST LIMIT 1`, identity)).rows[0];
+  const identity = [item.name, item.brand, item.quantity, item.unit, item.gtin, item.model ?? null];
+  // Même code-barres, sinon même référence de fabricant (sauf si les deux marques se contredisent), sinon même nom.
+  const find = async () => (await db.query(
+    `SELECT id FROM products WHERE NOT is_demo AND (gtin = $5
+       OR (model = $6 AND (gtin IS NULL OR $5::text IS NULL) AND (brand = '' OR $2 = '' OR normalize_text(brand) = normalize_text($2)))
+       OR (normalize_text(name) = normalize_text($1) AND normalize_text(brand) = normalize_text($2) AND quantity = $3 AND unit = $4))
+     ORDER BY gtin = $5 DESC NULLS LAST, model = $6 DESC NULLS LAST, id LIMIT 1`, identity)).rows[0];
+  let product = await find();
+  if (!product) {
+    await db.query(
+      `INSERT INTO products (name, brand, category_id, quantity, unit, gtin, model)
+       SELECT $1, $2, id, $3, $4, $5, $6 FROM categories WHERE slug = $7 ON CONFLICT DO NOTHING`, [...identity, category]);
+    product = await find();
+  } else {
+    // Un second magasin complète ce que le premier n'indiquait pas.
+    await db.query(
+      `UPDATE products SET model = COALESCE(model, $2), gtin = COALESCE(gtin, CASE WHEN NOT EXISTS (SELECT 1 FROM products WHERE gtin = $3) THEN $3 END)
+       WHERE id = $1 AND created_by IS NULL AND ((model IS NULL AND $2::text IS NOT NULL) OR (gtin IS NULL AND $3::text IS NOT NULL))`, [product.id, item.model ?? null, item.gtin]);
+  }
   if (!product) return null;
   // Deux articles du même nom sur un site : le premier garde la place, sinon le prix changerait à chaque passage.
   const link = await db.query(
@@ -153,18 +171,20 @@ async function productFor(db: Db, sourceId: number, url: string, category: strin
 /** Collecte tous les sites au démarrage, puis vérifie chaque heure s'il reste des pages à relire. */
 export function startCollecting(db: Db, sites: Site[], log: { info: (msg: string) => void; error: (err: unknown, msg: string) => void }) {
   const stop = new AbortController();
-  let running: Promise<unknown> = Promise.resolve(), busy = false;
+  // Chaque site avance à son rythme : le plus lent ne retarde pas les autres.
+  const running = new Map<string, Promise<void>>();
   const pass = () => {
-    if (busy) return;
-    busy = true;
-    running = Promise.all(sites.map((site) => collectSite(db, site, { signal: stop.signal }).then(
-      (r) => {
-        if (r) log.info(`${r.source} : ${r.read} pages lues, ${r.prices} prix, ${r.withdrawn} retirés, ${r.failures.length} échecs${r.failures[0] ? ` (${r.failures[0]})` : ""}`);
-      },
-      (err) => { if (!stop.signal.aborted) log.error(err, `Collecte interrompue : ${site.source}`); }))).finally(() => { busy = false; });
+    for (const site of sites) {
+      if (running.has(site.source)) continue;
+      running.set(site.source, collectSite(db, site, { signal: stop.signal }).then(
+        (r) => {
+          if (r) log.info(`${r.source} : ${r.read} pages lues, ${r.prices} prix, ${r.withdrawn} retirés, ${r.failures.length} échecs${r.failures[0] ? ` (${r.failures[0]})` : ""}`);
+        },
+        (err) => { if (!stop.signal.aborted) log.error(err, `Collecte interrompue : ${site.source}`); }).finally(() => { running.delete(site.source); }));
+    }
   };
   pass();
   const timer = setInterval(pass, 3_600_000);
   timer.unref();
-  return async () => { clearInterval(timer); stop.abort(); await running; };
+  return async () => { clearInterval(timer); stop.abort(); await Promise.all(running.values()); };
 }

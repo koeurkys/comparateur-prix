@@ -67,7 +67,7 @@ export interface SearchFilters {
  */
 const SIZE = String.raw`\s*\d+([.,]\d+)?\s?(ml|cl|l|g|kg)\s*$`;
 const FAMILIES = `
-  SELECT cp.product_id, min(cp.source_id || ' ' || CASE WHEN normalize_text(q.name) ~ '${SIZE}'
+  SELECT cp.product_id, min(cp.source_id || ' ' || CASE WHEN q.unit <> 'piece' AND normalize_text(q.name) ~ '${SIZE}'
     THEN regexp_replace(normalize_text(q.name), '${SIZE}', '') ELSE cp.page_url END) AS family
   FROM collected_products cp JOIN products q ON q.id = cp.product_id GROUP BY cp.product_id`;
 const SELECT_PRODUCT = `
