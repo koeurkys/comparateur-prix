@@ -84,6 +84,23 @@ describe("prix", () => {
     expect((await call("POST", "/api/stores", { name: "X", area: "Y", lat: null, lng: null }, a)).status).toBe(403);
     expect((await call("POST", "/api/prices", { productId: 1, storeId: 1, amount: 1 })).status).toBe(401);
   });
+  it("réunit les déclinaisons d'une même page de magasin", async () => {
+    const ids = [await addProduct(a, "Vernis - rouge", { unit: "piece", quantity: 1 }), await addProduct(a, "Vernis - bleu", { unit: "piece", quantity: 1 })];
+    await post(a, ids[0]!, store, 900); await post(a, ids[1]!, store, 700);
+    const source = (await db.query("SELECT id FROM sources WHERE code = 'site-adopt'")).rows[0].id;
+    await db.query("INSERT INTO collected_pages (source_id, url) VALUES ($1, 'https://exemple.pf/vernis')", [source]);
+    for (const id of ids) await db.query("INSERT INTO collected_products VALUES ($1, $2, 'https://exemple.pf/vernis', $3)", [source, String(id), id]);
+    const grouped = (await call("GET", "/api/products?q=vernis&grouped=true")).body;
+    expect(grouped).toMatchObject({ total: 1, products: [{ id: ids[1], variants: { count: 2, name: "Vernis", from: true } }] });
+    expect((await call("GET", "/api/products?q=vernis")).body.total).toBe(2);
+    for (const size of ["30 ml", "75ML"]) {
+      const id = await addProduct(a, `Eau vanille ${size}`, { unit: "ml", quantity: 30 });
+      await db.query("INSERT INTO collected_pages (source_id, url) VALUES ($1, $2)", [source, `https://exemple.pf/${id}`]);
+      await db.query("INSERT INTO collected_products VALUES ($1, $2, $3, $4)", [source, String(id), `https://exemple.pf/${id}`, id]);
+    }
+    expect((await call("GET", "/api/products?q=vanille&grouped=true")).body).toMatchObject({ total: 1, products: [{ variants: { count: 2, name: "Eau vanille" } }] });
+    expect((await call("GET", `/api/products/${ids[0]}`)).body.variants).toEqual([{ id: ids[1], label: "bleu", amount: 700 }, { id: ids[0], label: "rouge", amount: 900 }]);
+  });
   it("devient vérifié quand une autre personne confirme, pas quand la même insiste", async () => {
     const p = await addProduct(a, "Confirmation");
     expect((await post(a, p, store, 200)).body).toMatchObject({ outcome: "accepted", confidence: 60 });

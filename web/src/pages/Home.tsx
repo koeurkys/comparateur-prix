@@ -3,7 +3,7 @@ import { ChevronRight, MapPinned, ScanBarcode } from "lucide-react";
 import { Link } from "react-router";
 import { api, type ListSummary, type Product } from "../api";
 import { useApp, useFormat } from "../context";
-import { CategoryPhoto, Photo } from "../photos";
+import { CategoryPhoto, Photo, photoFor } from "../photos";
 import { ProductRow } from "../ProductCard";
 import { SearchBox } from "../SearchBox";
 import { ErrorText, Loading } from "../ui";
@@ -23,7 +23,7 @@ export function HomePage() {
   const lists = useQuery({ queryKey: ["lists"], queryFn: () => api<{ lists: ListSummary[] }>("/lists"), enabled: !!user });
   // Le bandeau annonce la plus forte promotion réelle du moment, jamais un chiffre inventé.
   const promos = offers.data?.products ?? [];
-  const top = promos[0]?.prices.find((p) => p.current)?.promo?.percent;
+  const topPrice = promos[0]?.prices.find((p) => p.current), top = topPrice?.promo?.percent;
 
   return (
     <>
@@ -31,7 +31,7 @@ export function HomePage() {
       <section className="hero mobile"><SearchBox /></section>
       <Link className="cover" to={top ? "/recherche?promoOnly=true&sort=discount" : "/recherche"}>
         <div><h2>{top ? <>Promotions jusqu'à −{top} %</> : "Comparez avant d'acheter"}</h2>
-          <p>{top ? `En ce moment à ${settings.area}` : `Les prix des magasins à ${settings.area}`}</p><span className="btn">{top ? "Voir les promotions" : "Voir les produits"}</span></div>
+          <p>{top ? `En ce moment chez ${topPrice?.storeName}` : `Les prix des magasins à ${settings.area}`}</p><span className="btn">{top ? "Voir les promotions" : "Voir les produits"}</span></div>
         <Photo name="supermarket" /></Link>
       <section>
         <div className="section-head"><h2>Rayons</h2></div>
@@ -64,22 +64,23 @@ export function HomePage() {
   );
 }
 
-/** Trois offres au plus par magasin, et une seule teinte ou taille d'un même article. */
+/** Trois offres au plus par magasin, un magasin différent à chaque carte si possible, et jamais deux fois la même image. */
 function varied(products: Product[]) {
-  const perStore = new Map<number, number>(), seen = new Set<string>();
-  return products.filter((p) => {
+  const stores = new Map<number, Product[]>(), pictures = new Set<string>();
+  for (const p of products) {
     const store = p.prices.find((x) => x.current)?.storeId ?? 0;
-    const article = `${p.brand} ${p.name.split(" ").slice(0, 2).join(" ")}`.toLowerCase();
-    if ((perStore.get(store) ?? 0) >= 3 || seen.has(article)) return false;
-    perStore.set(store, (perStore.get(store) ?? 0) + 1);
-    seen.add(article);
-    return true;
-  });
+    const picture = p.imageUrl ?? photoFor(p) ?? p.category;
+    const offers = stores.get(store) ?? [];
+    if (offers.length >= 3 || pictures.has(picture)) continue;
+    pictures.add(picture);
+    stores.set(store, [...offers, p]);
+  }
+  return [0, 1, 2].flatMap((rank) => [...stores.values()].flatMap((offers) => offers[rank] ?? []));
 }
 
 function useProducts(filters: Record<string, string | number | boolean>, limit = 10) {
   const { place } = useApp();
-  return useQuery({ queryKey: ["products", "shelf", place, filters, limit], queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, ...filters, limit } }) });
+  return useQuery({ queryKey: ["products", "shelf", place, filters, limit], queryFn: () => api<{ products: Product[] }>("/products", { query: { ...place, ...filters, grouped: true, limit } }) });
 }
 
 function CategoryShelf({ slug, name }: { slug: string; name: string }) {

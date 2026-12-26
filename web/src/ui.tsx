@@ -20,15 +20,15 @@ export function Freshness({ price }: { price: Product["prices"][0] }) {
 export function ProductImage({ product, promo }: { product: Product; promo?: Product["prices"][0]["promo"] }) {
   return (
     <div className={`product-image${product.imageUrl ? " real" : ""}`}>
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <ProductPhoto name={product.name} category={product.category} />}
+      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <ProductPhoto product={product} />}
       {promo && <span className="promo-badge">{promo.percent ? `−${promo.percent} %` : "Promo"}</span>}
     </div>
   );
 }
 
-export function Price({ price }: { price: Product["prices"][0] }) {
+export function Price({ price, from }: { price: Product["prices"][0]; from?: boolean }) {
   const f = useFormat();
-  return <span className="price"><b>{f.money(price.amount)}</b>{price.promo?.regularAmount && <span><span className="sr">au lieu de </span><s>{f.money(price.promo.regularAmount)}</s></span>}</span>;
+  return <span className="price">{from && <small>À partir de</small>}<b>{f.money(price.amount)}</b>{price.promo?.regularAmount && <span><span className="sr">au lieu de </span><s>{f.money(price.promo.regularAmount)}</s></span>}</span>;
 }
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
