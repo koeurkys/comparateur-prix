@@ -11,7 +11,7 @@ interface Detector { detect(source: HTMLVideoElement): Promise<{ rawValue: strin
 /** Lecteur du navigateur s'il existe, sinon un module chargé à la demande (iPhone, Firefox). */
 async function createDetector(): Promise<Detector> {
   const native = (window as { BarcodeDetector?: { new(o: object): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
-  if (native && (await native.getSupportedFormats().catch(() => [])).includes("ean_13")) return new native({ formats: FORMATS });
+  if (native && (await native.getSupportedFormats().catch((): string[] => [])).includes("ean_13")) return new native({ formats: FORMATS });
   const [{ BarcodeDetector, prepareZXingModule }, wasm] = await Promise.all([import("barcode-detector/ponyfill"), import("zxing-wasm/reader/zxing_reader.wasm?url")]);
   prepareZXingModule({ overrides: { locateFile: () => wasm.default } });
   return new BarcodeDetector({ formats: [...FORMATS] });

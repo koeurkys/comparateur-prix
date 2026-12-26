@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { searchProducts, type StorePrice } from "./catalog.js";
 import { type Db, transaction } from "./db.js";
 import { AppError, notFound } from "./errors.js";
@@ -94,7 +94,7 @@ export async function remindEvents(db: Db, now = new Date()): Promise<Message[]>
   const soon = (await upcomingEvents(db, today, REMIND_DAYS)).filter((e) => e.startsOn > today);
   const messages: Message[] = [];
   for (const e of soon) {
-    const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(e.startsOn));
+    const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(e.startsOn)).replace(/^1 /, "1er ");
     messages.push(...(await db.query<Message>(
       `INSERT INTO notifications (user_id, kind, title, body, url, event_key)
        SELECT id, 'event', $1, 'C''est le bon moment pour comparer les prix et préparer votre liste.', '/calendrier', $2 FROM users WHERE remind_events

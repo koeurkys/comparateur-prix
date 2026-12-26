@@ -89,7 +89,7 @@ export function useFormat() {
       dateTime: (iso: string) => dateTime.format(new Date(iso)),
       // Une date sans heure ne doit pas changer de jour avec le fuseau.
       day: (day: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day)),
-      fullDay: (day: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(day)),
+      fullDay: (day: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(day)).replace(/ 1 /, " 1er "),
       today: () => new Intl.DateTimeFormat("en-CA", { timeZone: region.timezone, dateStyle: "short" }).format(new Date()),
     };
   }, [region]);
