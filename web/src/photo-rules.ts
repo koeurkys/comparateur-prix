@@ -22,7 +22,7 @@ const MODELS: Rule[] = [
   ...["07", "17", "26", "34", "36", "56", "70"].map((n): Rule => [new RegExp(`galaxy a${n}\\b`), `galaxy-a${n}`]),
   [/buds live/, "galaxy-buds-live"], [/galaxy watch active/, "galaxy-watch-active"], [/tab s2\b/, "galaxy-tab-s2"], [/tab s4\b/, "galaxy-tab-s4"], [/tab s11\b/, "galaxy-tab-s11"], [/tab a11\b/, "galaxy-tab-a11"],
   [/ipad 10,9/, "ipad-10"], [/ipad 8\b/, "ipad-8"], [/ipad 6\b/, "ipad-6"], [/ipad air 4/, "ipad-air-4"], [/ipad air 2/, "ipad-air-2"], [/apple watch serie 6/, "apple-watch-6"], [/magic trackpad/, "magic-trackpad-2"],
-  [/lumia 550/, "lumia-550"], [/oppo a9 2020/, "oppo-a9"], [/oppo find x2 lite/, "oppo-find-x2-lite"], [/xiaomi 12\b/, "xiaomi-12"], [/redmi note 10 5g/, "redmi-note-10-5g"], [/redmi note 11 4g/, "redmi-note-11"],
+  [/lumia 550/, "lumia-550"], [/oppo a9 2020/, "oppo-a9"], [/oppo find x2 lite/, "oppo-find-x2-lite"], [/xiaomi 12\b/, "xiaomi-12"], [/redmi note 10 5g/, "redmi-note-10"], [/redmi note 11 4g/, "redmi-note-11"],
   [/macbook air 13" 2015/, "macbook-air-2015"], [/macbook pro.*(touchbar|2016|2017)/, "macbook-pro-touch-bar"], [/mavic pro/, "dji-mavic-pro"], [/osmo pocket 2/, "dji-pocket-2"], [/phantom 3/, "dji-phantom-3"], [/dji mini 3/, "dji-mini-3"],
   [/hero max/, "gopro-max"], [/google home/, "google-home"], [/boombox/, "jbl-boombox"], [/partybox/, "jbl-partybox"], [/beoplay h95/, "beoplay-h95"],
   [/^sony playstation 4 pro/, "ps4-pro"], [/^sony playstation 4 slim/, "ps4-slim"], [/^sony playstation 4/, "ps4"], [/^xbox one s\b/, "xbox-one-s"], [/^xbox one \(/, "xbox-one"],
@@ -58,12 +58,13 @@ const BY_AISLE: Record<string, Rule[]> = {
   autres: [[/solutions|famille|zenfants|urgence|zero/, "books"], [/coffret/, "gift"], [/cassis/, "currant"], [/camomille/, "chamomile"], [/ortie/, "nettle"], [/sauge/, "sage"], [/./, ""]],
   hygiene: [
     [/dentifrice|brosse a dents/, "toothpaste"], [/coffret|cadeau|calendrier/, "gift"], [/bougie/, "candle"], [/diffuseur/, "diffuser"], [/huiles? essentielle/, "essentialoil"], [/pinceau/, "makeup"], [/shampoing solide/, "shampoobar"], [/shampoing/, "shampoo"],
-    [/brume|deodorant/, "bodymist"], [/fond de teint/, "foundation|makeup"], [/mascara/, "mascara|makeup"], [/vernis/, "nailpolish"], [/rouge a levres|gloss/, "lipstick|makeup"], [/eyeliner|fard|poudre|palette|crayon|ombre a paup|brow/, "makeup"],
+    [/deodorant/, "deodorant"], [/brume/, "bodymist"], [/fond de teint/, "foundation|makeup"], [/mascara/, "mascara|makeup"], [/vernis/, "nailpolish"], [/rouge a levres|gloss/, "lipstick|makeup"], [/eyeliner|fard|poudre|palette|crayon|ombre a paup|brow/, "makeup"],
     [/^savon/, "soap"], [/creme|karite|baume/, "cream"], [/lait corps|lotion/, "lotion"], [/gel (douche|lavant)|huile de douche|\bdouche\b/, "showergel|bath"], [/douche|gommage|exfoliant|lavant/, "bath"],
     [/parfum\b|cologne|toilette/, "perfume"],
   ],
   "high-tech": [
     [/coque/, "phonecase"], [/verre trempe/, ""], [/cable hdmi/, "hdmi"], [/cable de reseau/, "ethernet"], [/cable lightning/, "lightningcable|usbcable"], [/cable/, "usbcable"], [/dock|voiture/, ""], [/chargeur|bloc usb/, "charger"], [/cle usb/, "usbstick"], [/\bcarte sd/, "sdcard"], [/souris/, "mouse"], [/balance (de|haute)/, "scale"], [/moniteur/, "monitor"], [/aspirateur robot/, "robotvacuum"],
+    [/ethylometre/, "breathalyzer"], [/purificateur d.air/, "airpurifier"], [/ordinateur de plongee/, "divecomputer"], [/pointeur laser/, "laserpointer"], [/drone/, "drone"],
     [/housse|sacoche|support|pack d.accessoires|\bcartes?\b|\bcode\b|abonnement|haut-parleur|enceinte|drone|karma|tritton/, ""],
     [/ecouteur|\bbuds\b/, "earphones"], [/casque/, "headphones"], [/watch\b/, "watch"], [/\bipad\b|galaxy tab|samsung tab/, "tablet"],
     [/iphone|galaxy (a|s|note)|xiaomi|redmi|\boppo\b|nokia|\bwiko\b|konrow/, "phone"], [/macbook|laptop|ideapad|thinkbook|ordinateur portable/, "laptop"],
@@ -72,7 +73,7 @@ const BY_AISLE: Record<string, Rule[]> = {
   ],
 };
 /** Plusieurs photos pour les articles les plus nombreux : une page de parfums ne répète pas la même image. */
-const OTHERS: Record<string, string[]> = { perfume: ["perfume2", "perfume3", "perfume4", "perfume5", "perfume6"], phone: ["phone2"], headphones: ["headphones2"], watch: ["watch2"], soap: ["soap2"], tea: ["tea2"] };
+const OTHERS: Record<string, string[]> = { perfume: ["perfume2", "perfume3", "perfume4", "perfume5", "perfume6"], phone: ["phone2"], headphones: ["headphones2"], watch: ["watch2", "watch3"], soap: ["soap2"], tea: ["tea2"] };
 
 const names = new Set(available);
 const match = (rules: Rule[], text: string) => rules.find(([words]) => words.test(text))?.[1].split("|").find((p) => names.has(p));
@@ -80,7 +81,7 @@ export interface PhotoChoice { name: string; /** La photo montre bien ce modèle
 
 export function photoFor({ id, name, category }: Pick<Product, "id" | "name" | "category">): PhotoChoice | null {
   const text = plain(name);
-  const model = category === "high-tech" && !ACCESSORY.test(text) && match(MODELS, text);
+  const model = category === "high-tech" && !ACCESSORY.test(text.split("(")[0]!) && match(MODELS, text);
   if (model) return { name: model, exact: true };
   const photo = match(BY_AISLE[category] ?? [...GROCERY, ...BASICS], text);
   if (!photo) return null;

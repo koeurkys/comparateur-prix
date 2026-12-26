@@ -33,7 +33,7 @@ export function HomePage() {
       <Link className="cover" to={top ? "/recherche?promoOnly=true&sort=discount" : "/recherche"}>
         <div><h2>{top ? <>Promotions jusqu'à −{top} %</> : "Comparez avant d'acheter"}</h2>
           <p>{top ? `En ce moment chez ${topPrice?.storeName}` : `Les prix des magasins à ${settings.area}`}</p><span className="btn">{top ? "Voir les promotions" : "Voir les produits"}</span></div>
-        <Photo name="supermarket" /></Link>
+        <Photo name={(top && photoFor(promos[0]!)?.name) || "supermarket"} /></Link>
       <section>
         <div className="section-head"><h2>Rayons</h2></div>
         <div className="rail aisles">{aisles.map((c) => <Link key={c.slug} className="aisle" to={`/recherche?category=${c.slug}`}><span><CategoryPhoto slug={c.slug} /></span>{c.name}</Link>)}</div>
