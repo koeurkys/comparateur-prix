@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getProduct } from "../src/catalog.js";
+import { getProduct, searchProducts } from "../src/catalog.js";
 import { crawlDelay, robotsRules } from "../src/collect/robots.js";
 import { collectSite, collectStatus, passOver, tryOut } from "../src/collect/run.js";
 import { modelOf, packSize, type Site, SITES } from "../src/collect/sites.js";
 import { createPool, type Db, migrate } from "../src/db.js";
 
-const [ecash, adopt, tesa, menager] = SITES as [Site, Site, Site, Site];
+const [ecash, adopt, tesa, menager, elien, phones] = SITES as [Site, Site, Site, Site, Site, Site];
 
 const ecashPage = (product: object, currency = "XPF") => `<html><script>Shopify.currency = {"active":"${currency}","rate":"1.0"};</script>
 <script id="shopify-features" type="application/json">{"a":1}</script>
@@ -26,6 +26,14 @@ const menagerPage = (o: { sku?: string; cls?: string; stock?: string; range?: bo
 <script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "Product", name: "Lave-linge 9 kg &amp;amp; plus", sku: o.sku ?? "DB-476TXS", brand: { name: "Fisher &amp;amp; Paykel" }, offers: [o.range
   ? { "@type": "AggregateOffer", lowPrice: "14900", highPrice: "29900" }
   : { "@type": "Offer", availability: `https://schema.org/${o.stock ?? "InStock"}`, priceSpecification: [{ price: "124900", priceCurrency: "XPF", valueAddedTaxIncluded: true }] }] }] })}</script>`;
+
+const elienPage = (id: number, name: string, price: string, per: string, stock: string, aisle = 26) => `<form action="/marketplace/add_article_to_caddie/${id}/">
+<li class="breadcrumb-item"><a href="/marketplace/articlebysouscat/${aisle}/" class="link-secondary">Rayon</a></li>
+          <li class="breadcrumb-item active" aria-current="page">${name}</li>
+<h2>${name}</h2>
+      <h4 class="mt-3"><span class="font-weight-bold">${price} XPF</span> <small>/${per}</small></h4>${stock}`;
+const phone = (brand: string, model: string, price: string) => `<div class="tahiti-product d-flex"><div class="product-title"><strong>${brand}</strong>&nbsp;<span>${model}</span></div>
+<p>Tarif avec un abonnement <strong>Vini</strong> 20 000 points</p><p><em>Tarif sans abonnement ${price}</em></p><p>*Tarif disponible pour 12 mois.</p></div>`;
 
 describe("robots.txt", () => {
   it("suit la règle la plus précise et les jokers", () => {
@@ -98,6 +106,23 @@ describe("lecture des pages", () => {
   });
   it("tire une référence comparable de la mention du magasin", () => {
     expect(["FC9333/09 - FC9331", "HDPW-5618 D", "480916", "PIEDESTAL 70cm", "S5100"].map(modelOf)).toEqual(["FC933309", "HDPW5618", null, null, null]);
+  });
+  it("lit une fiche E'lien au poids, au volume ou à l'unité", () => {
+    const stock = "<small>stock restant : 3</small>";
+    const read = (...a: Parameters<typeof elienPage>) => elien.parse(elienPage(...a))[0];
+    expect(read(1, "Bananes &amp; co", "1 330", "kg", stock, 4)).toEqual({ externalId: "1", name: "Bananes & co", brand: "", gtin: null, quantity: 1000, unit: "g", category: "fruits-legumes", amount: 1330, regularAmount: null });
+    expect(read(2, "Kombucha 33 cl consignée", "565", "33cl", stock)).toMatchObject({ quantity: 330, unit: "ml", category: "boissons" });
+    expect(read(3, "Kombucha 50cl PET", "750", "u", stock)).toMatchObject({ quantity: 500, unit: "ml" });
+    expect(read(4, "Pack de 6 bières 33cl", "2730", "u", stock)).toMatchObject({ quantity: 1, unit: "piece" });
+    expect(read(5, "Orange", "465", "kg", "Rupture de stock temporaire")).toMatchObject({ amount: null });
+    expect(() => read(6, "Orange", "465", "kg", "")).toThrow("Stock");
+    expect(() => read(7, "Orange", "465", "cagette", stock)).toThrow("Unité");
+    expect(elien.parse(elienPage(8, "Séance de Qi Gong", "1000", "u", stock))).toEqual([]);
+  });
+  it("lit le prix sans abonnement des téléphones", () => {
+    expect(phones.parse(phone("iPhone", "17", ": 149 990 F") + phone("Apple", "iPhone 17 Pro", ": A partir de 199 990 F") + phone("Apple", "Iphone 14 - Reconditionné", ": 69 990 F") + phone("Samsung", "Galaxy S26", ""))).toMatchObject([
+      { name: "Apple iPhone 17", brand: "Apple", amount: 149990 }, { name: "Apple iPhone 17 Pro (capacité de base)", amount: 199990 }, { name: "Apple iPhone 14 (reconditionné)", amount: 69990 }]);
+    expect(() => phones.parse("<html></html>")).toThrow();
   });
   it("compte un coffret à la pièce", () => {
     expect(packSize("Lait 1,5 L")).toEqual({ quantity: 1500, unit: "ml" });
@@ -202,7 +227,7 @@ describe("collecte", () => {
     await run();
     await tomorrow();
     pages[`${base}/product-sitemap.xml`] = "";
-    await expect(run()).rejects.toThrow("Plan du site incomplet");
+    await expect(run()).rejects.toThrow("Liste des pages incomplète");
     expect(await prices()).toHaveLength(2);
   });
   it("ne soumet pas chaque jour un prix douteux déjà en attente", async () => {
@@ -250,11 +275,25 @@ describe("collecte", () => {
     expect(await status()).toMatchObject({ pages: 2, pagesRead: 2, prices: 2, lastError: null });
   });
   it("essaie une seule page d'un nouveau site, une seule fois", async () => {
-    const trial = { source: "site-elien", url: "https://www.elien.pf/marketplace/articlebycat/6/" };
+    await db.query("INSERT INTO sources (code, name, kind, base_confidence, authorized) VALUES ('site-essai', 'Site essai.pf', 'store_site', 90, false)");
+    const trial = { source: "site-essai", url: "https://www.elien.pf/marketplace/articlebycat/6/" };
     pages["https://www.elien.pf/robots.txt"] = "User-agent: *\nDisallow: /admin/";
     pages[trial.url] = "<html>950 XPF/150g</html>";
     for (let i = 0; i < 2; i++) await tryOut(db, trial, { fetch: fake, delayMs: 0 });
     expect(visited).toHaveLength(2);
-    expect((await collectStatus(db)).find((s) => s.name === "Site elien.pf")).toMatchObject({ authorized: false, prices: 0, lastError: "Essai : 25 caractères, 1 prix visibles" });
+    expect((await collectStatus(db)).find((s) => s.name === "Site essai.pf")).toMatchObject({ authorized: false, prices: 0, lastError: "Essai : 25 caractères, 1 prix visibles" });
+  });
+  it("suit les liens des pages de rayon, et ne réunit pas des téléphones différents d'une même page", async () => {
+    const e = "https://www.elien.pf", t = "https://www.tahitiphone.pf", stock = "stock restant : 3";
+    Object.assign(pages, {
+      [`${e}/robots.txt`]: "User-Agent: *\nDisallow: /admin/", [`${e}/marketplace/articlebycat/4/`]: "<html><a href='/marketplace/article/1/'>A</a><a href='/admin/'>B</a><a href='http://[x'>C</a></html>",
+      [`${e}/marketplace/articlebycat/5/`]: `<a href="/marketplace/article/1/">A</a><a href="/marketplace/article/2/">A</a>`, [`${e}/marketplace/articlebycat/7/`]: "",
+      [`${e}/marketplace/article/1/`]: elienPage(1, "Miel", "900", "250g", stock, 34), [`${e}/marketplace/article/2/`]: elienPage(2, "Savon", "700", "u", stock, 7),
+      [`${t}/robots.txt`]: "", [`${t}/?cat=1`]: phone("Samsung", "Galaxy A17", ": 24 990 F") + phone("Samsung", "Galaxy A56", ": 56 990 F"),
+    });
+    for (const site of [elien, phones]) expect(await collectSite(db, site, { fetch: fake, delayMs: 0 })).toMatchObject({ prices: 2, failures: [] });
+    const { products } = await searchProducts(db, { grouped: true }, null);
+    expect(products.map((p) => [p.name, p.category, p.prices[0]!.unitPrice, p.variants]).sort()).toEqual([
+      ["Galaxy A17", 24990], ["Galaxy A56", 56990]].map(([n, a]) => [`Samsung ${n}`, "high-tech", a, null]).concat([["Miel", "epicerie-sucree", 3600, null], ["Savon", "hygiene", 700, null]] as never).sort());
   });
 });
