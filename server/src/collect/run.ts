@@ -1,7 +1,7 @@
 import type { Db } from "../db.js";
 import { confirmPrice, submitPrice, withdrawPrice } from "../prices/ingest.js";
 import { crawlDelay, robotsRules } from "./robots.js";
-import { type CollectedItem, decode, type Site } from "./sites.js";
+import { type CollectedItem, decode, type Site, type Trial } from "./sites.js";
 
 export const AGENT = "comparateur-prix-bot";
 /** Une page est relue un peu avant l'échéance (20 heures pour un jour) : le rythme tient même si l'heure glisse. */
@@ -27,27 +27,30 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => {
   signal?.addEventListener("abort", finish);
 });
 
+/** Télécharge une page en se présentant sous notre nom, sans jamais sortir du site. */
+async function read(origin: string, url: string, { signal, ...options }: CollectOptions) {
+  const res = await (options.fetch ?? fetch)(url, {
+    headers: { "user-agent": `${AGENT}/1.0`, accept: "text/html,application/xml,text/plain" },
+    signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]),
+  });
+  // Une redirection ne doit pas faire sortir du site vérifié.
+  if (res.url && new URL(res.url).origin !== origin) throw new Error(`Redirection hors du site : ${url}`);
+  if (!res.ok) { await res.body?.cancel(); throw new HttpError(res.status, url); }
+  let size = 0;
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of res.body ?? []) {
+    if ((size += chunk.length) > MAX_BYTES) throw new Error(`Page trop lourde : ${url}`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** Lit les pages d'un site qui n'ont pas été vues aujourd'hui. Rien à faire : renvoie null, sans contacter le site. */
 export async function collectSite(db: Db, site: Site, options: CollectOptions = {}): Promise<CollectReport | null> {
   const { signal } = options;
   let delayMs = options.delayMs ?? 2_000;
   const stale = staleAfter(site);
-  const get = async (url: string) => {
-    const res = await (options.fetch ?? fetch)(url, {
-      headers: { "user-agent": `${AGENT}/1.0`, accept: "text/html,application/xml,text/plain" },
-      signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]),
-    });
-    // Une redirection ne doit pas faire sortir du site vérifié.
-    if (res.url && new URL(res.url).origin !== site.origin) throw new Error(`Redirection hors du site : ${url}`);
-    if (!res.ok) { await res.body?.cancel(); throw new HttpError(res.status, url); }
-    let size = 0;
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of res.body ?? []) {
-      if ((size += chunk.length) > MAX_BYTES) throw new Error(`Page trop lourde : ${url}`);
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks).toString("utf8");
-  };
+  const get = (url: string) => read(site.origin, url, options);
   const allowedSource = async () => (await db.query("SELECT id FROM sources WHERE code = $1 AND authorized", [site.source])).rows[0]?.id as number | undefined;
 
   const sourceId = await allowedSource();
@@ -195,6 +198,25 @@ export async function passOver(db: Db, site: Site, signal: AbortSignal, log: Log
   await db.query("UPDATE sources SET last_pass_at = now(), last_pass_error = $2 WHERE code = $1", [site.source, error?.slice(0, 500) ?? null]);
 }
 
+/** Lit une seule page d'un site que l'on n'a pas encore autorisé, pour savoir s'il accepte notre robot. */
+export async function tryOut(db: Db, { source, url }: Trial, options: CollectOptions = {}) {
+  const pending = await db.query("SELECT 1 FROM sources WHERE code = $1 AND NOT authorized AND last_pass_at IS NULL", [source]);
+  if (!pending.rowCount) return;
+  let result: string;
+  try {
+    const { origin, pathname, search } = new URL(url);
+    const robots = await read(origin, `${origin}/robots.txt`, options).catch((err) => { if (err instanceof HttpError && [404, 410].includes(err.status)) return ""; throw refusal(err); });
+    if (!robotsRules(robots, AGENT)(pathname + search)) throw new RefusedError("robots.txt");
+    await wait(options.delayMs ?? Math.max(2_000, crawlDelay(robots, AGENT)), options.signal);
+    const html = await read(origin, url, options).catch((err) => { throw refusal(err); });
+    result = `Essai : ${html.length} caractères, ${html.match(/\d\s*(XPF|F)\b/g)?.length ?? 0} prix visibles`;
+  } catch (err) {
+    if (options.signal?.aborted) return;
+    result = `Essai manqué : ${err instanceof Error ? err.message : err}`;
+  }
+  await db.query("UPDATE sources SET last_pass_at = now(), last_pass_error = $2 WHERE code = $1", [source, result.slice(0, 500)]);
+}
+
 /** Où en est la lecture de chaque site. */
 export async function collectStatus(db: Db) {
   return (await db.query(
@@ -205,7 +227,7 @@ export async function collectStatus(db: Db) {
 }
 
 /** Collecte tous les sites au démarrage, puis vérifie chaque heure s'il reste des pages à relire. */
-export function startCollecting(db: Db, sites: Site[], log: Log) {
+export function startCollecting(db: Db, sites: Site[], trials: Trial[], log: Log) {
   const stop = new AbortController();
   // Chaque site avance à son rythme : le plus lent ne retarde pas les autres.
   const running = new Map<string, Promise<void>>();
@@ -216,6 +238,7 @@ export function startCollecting(db: Db, sites: Site[], log: Log) {
     }
   };
   pass();
+  for (const trial of trials) void tryOut(db, trial, { signal: stop.signal }).catch((err) => log.error(err, `Essai non enregistré : ${trial.source}`));
   const timer = setInterval(pass, 3_600_000);
   timer.unref();
   return async () => { clearInterval(timer); stop.abort(); await Promise.all(running.values()); };

@@ -212,3 +212,10 @@ export const SITES: Site[] = [
     isProduct: (u) => /^https:\/\/www\.tahitimenager\.pf\/produit\/[^/?#]+\/$/.test(u), isSitemap: (u) => /^https:\/\/www\.tahitimenager\.pf\/product-sitemap\d*\.xml$/.test(u), parse: parseTahitiMenager,
   },
 ];
+
+/** Sites à l'essai : une seule page lue, une seule fois, avant d'écrire leur lecture. */
+export interface Trial { source: string; url: string }
+export const TRIALS: Trial[] = [
+  { source: "site-elien", url: "https://www.elien.pf/marketplace/articlebycat/6/" },
+  { source: "site-tahitiphone", url: "https://www.tahitiphone.pf/?cat=1" },
+];

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getProduct } from "../src/catalog.js";
 import { crawlDelay, robotsRules } from "../src/collect/robots.js";
-import { collectSite, collectStatus, passOver } from "../src/collect/run.js";
+import { collectSite, collectStatus, passOver, tryOut } from "../src/collect/run.js";
 import { modelOf, packSize, type Site, SITES } from "../src/collect/sites.js";
 import { createPool, type Db, migrate } from "../src/db.js";
 
@@ -248,5 +248,13 @@ describe("collecte", () => {
     await nextDay();
     await passOver(db, adopt, signal, log, { fetch: fake, delayMs: 0 });
     expect(await status()).toMatchObject({ pages: 2, pagesRead: 2, prices: 2, lastError: null });
+  });
+  it("essaie une seule page d'un nouveau site, une seule fois", async () => {
+    const trial = { source: "site-elien", url: "https://www.elien.pf/marketplace/articlebycat/6/" };
+    pages["https://www.elien.pf/robots.txt"] = "User-agent: *\nDisallow: /admin/";
+    pages[trial.url] = "<html>950 XPF/150g</html>";
+    for (let i = 0; i < 2; i++) await tryOut(db, trial, { fetch: fake, delayMs: 0 });
+    expect(visited).toHaveLength(2);
+    expect((await collectStatus(db)).find((s) => s.name === "Site elien.pf")).toMatchObject({ authorized: false, prices: 0, lastError: "Essai : 25 caractères, 1 prix visibles" });
   });
 });
