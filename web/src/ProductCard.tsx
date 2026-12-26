@@ -7,6 +7,9 @@ import { formatKm, formatPack, unitLabel, useApp, useFormat } from "./context";
 import { LoginRequired } from "./pages/Account";
 import { Dialog, ErrorText, Freshness, Loading, Price, ProductImage, useAction } from "./ui";
 
+/** « 1 pièce » n'apprend rien sur un article vendu seul. */
+export const isSingle = (p: Product) => p.unit === "piece" && p.quantity === 1;
+
 /** Une carte de résultat : le meilleur prix actuel, où le trouver et de quand il date. */
 export function ProductRow({ product }: { product: Product }) {
   const f = useFormat();
@@ -20,10 +23,11 @@ export function ProductRow({ product }: { product: Product }) {
       <Link to={`/produit/${product.id}`} className="product-row">
         <ProductImage product={product} promo={best?.promo} />
         <div className="card-text">
-          {best && <Price price={best} />}
+          {best && <Price price={best} from={product.variants?.from} />}
           {saving > 0 && <span className="saving-tag">{f.money(saving)} de moins</span>}
-          <strong>{product.name}</strong>
-          <span className="muted">{[product.brand, formatPack(product.quantity, product.unit)].filter(Boolean).join(", ")}</span>
+          <strong>{product.variants?.name ?? product.name}</strong>
+          {product.variants && <span className="muted">{product.variants.count} versions au choix</span>}
+          <span className="muted">{[product.brand, isSingle(product) ? "" : formatPack(product.quantity, product.unit)].filter(Boolean).join(", ")}</span>
           {best ? <>
             {best.unitPrice !== best.amount && <span className="muted">{f.money(best.unitPrice)} {unitLabel(product.unit)}</span>}
             <span className="where">{best.storeName}{best.distanceKm !== null && ` à ${formatKm(best.distanceKm)}`}</span>
@@ -32,7 +36,8 @@ export function ProductRow({ product }: { product: Product }) {
             : <span className="muted">Pas encore de prix ici</span>}
         </div>
       </Link>
-      <button className="pick" aria-label={`Ajouter ${product.name} à une liste`} title="Ajouter à une liste" onClick={() => setAdding(true)}><span>{notice ? <Check size={20} /> : <Plus size={20} />}</span></button>
+      {/* Une version se choisit d'abord sur la fiche. */}
+      {!product.variants && <button className="pick" aria-label={`Ajouter ${product.name} à une liste`} title="Ajouter à une liste" onClick={() => setAdding(true)}><span>{notice ? <Check size={20} /> : <Plus size={20} />}</span></button>}
       <span className="sr" role="status">{notice}</span>
       {adding && <AddToListDialog product={product} onClose={() => setAdding(false)} onDone={setNotice} />}
     </div>

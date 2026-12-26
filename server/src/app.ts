@@ -181,7 +181,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
 
   const searchQuery = place.extend({
     q: z.string().max(120).optional(), category: z.string().max(60).optional(), brand: z.string().max(80).optional(),
-    storeId: id.optional(), chainId: id.optional(), maxPrice: id.optional(), maxDistanceKm: z.coerce.number().positive().optional(), promoOnly: flag.optional(),
+    storeId: id.optional(), chainId: id.optional(), maxPrice: id.optional(), maxDistanceKm: z.coerce.number().positive().optional(), promoOnly: flag.optional(), grouped: flag.optional(),
     sort: z.enum(["relevance", "price", "unit_price", "discount"]).optional(),
     limit: z.coerce.number().int().min(1).max(60).optional(), offset: z.coerce.number().int().min(0).max(1000).optional(),
   });
@@ -194,7 +194,9 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   app.get("/api/products/:id", async (req) => {
     const query = place.parse(req.query);
     const product = await catalog.getProduct(db, params(req), position(query), query.area);
-    return { product, similar: await catalog.cheaperSimilar(db, product, position(query), query.area) };
+    const [similar, variants] = await Promise.all([
+      catalog.cheaperSimilar(db, product, position(query), query.area), catalog.productVariants(db, product, query.area)]);
+    return { product, variants, similar: similar.filter((p) => !p.family || p.family !== product.family) };
   });
   app.get("/api/products/:id/history", async (req) => {
     const query = place.extend({ days: z.coerce.number().int().min(1).max(3660).default(365) }).parse(req.query);

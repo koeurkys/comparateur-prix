@@ -8,7 +8,11 @@ export type Unit = "g" | "ml" | "piece";
 export interface Product {
   id: number; gtin: string | null; name: string; brand: string; category: string; categoryName: string;
   quantity: number; unit: Unit; imageUrl: string | null; isDemo: boolean; prices: Price[];
+  /** Plusieurs teintes ou tailles réunies en une seule carte. */
+  variants?: { count: number; name: string; from: boolean } | null;
 }
+/** Une teinte ou une taille d'un article, avec son meilleur prix actuel. */
+export interface Variant { id: number; label: string; amount: number | null }
 export interface User { id: string; email: string; displayName: string; role: "user" | "admin" }
 export interface Config {
   region: { name: string; currency: string; currencyDecimals: number; timezone: string; travelCostPerKm: number };
