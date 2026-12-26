@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Share2, Trash2, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { api, type Basket, type List, type ListItem, type ListSummary, type Product, type Variant } from "../api";
+import { api, type Basket, type List, type ListItem, type ListSummary, type Product, type Swap, type Variant } from "../api";
 import { formatPack, useApp, useFormat } from "../context";
 import { Dialog, Empty, ErrorText, Loading, useAction } from "../ui";
 import { LoginRequired } from "./Account";
@@ -118,6 +118,7 @@ function BasketPanel({ list }: { list: List }) {
   const productName = (id: number) => b.products.find((p) => p.id === id)?.name ?? list.items.find((i) => i.productId === id)?.name ?? "";
   const best = b.singleStore.find((s) => s.storeId === b.bestStoreId);
   const priced = b.itemCount - b.unpricedProductIds.length;
+  const swaps = <Swaps list={list} basket={b} swaps={b.swaps[mode]} mode={mode} stale={basket.isPlaceholderData} />;
   return (
     <aside className="basket"><h2>Estimation du panier</h2>
       {!best ? <p className="muted">{b.itemCount ? "Aucun prix récent pour ces produits." : "Ajoutez des produits avec un prix pour comparer les magasins."}</p> : <>
@@ -126,10 +127,12 @@ function BasketPanel({ list }: { list: List }) {
           <div className="total"><span>{storeName(best.storeId)}</span><b>{f.money(best.total)}</b></div>
           <p className="muted">{best.knownCount} prix connu{best.knownCount > 1 ? "s" : ""} sur {priced}.{best.estimatedProductIds.length > 0 && ` ${f.money(best.estimatedTotal)} sont estimés d'après les autres magasins.`}
             {b.singleStore.some((s) => s.total < best.total) && " Ce magasin est retenu car ses prix sont mieux connus que ceux d'un total plus bas."}</p>
+          {swaps}
           <ol className="store-totals">{b.singleStore.filter((s) => s !== best).map((s) => <li key={s.storeId}><span>{storeName(s.storeId)}<span className="muted">{s.knownCount} prix sur {priced}{s.estimatedProductIds.length > 0 && ", total en partie estimé"}</span></span><b>{f.money(s.total)}</b></li>)}</ol>
         </> : b.split && <>
           <div className="total"><span>{b.split.stores.length === 1 ? "Un seul magasin suffit" : `${b.split.stores.length} magasins`}</span><b>{f.money(b.split.total)}</b></div>
           {b.splitSavings !== null && b.splitSavings > 0 && <p className="saving">Économie possible : {f.money(b.splitSavings)} par rapport à {storeName(best.storeId)}, sur les prix connus dans les deux cas.</p>}
+          {swaps}
           {b.split.stores.map((s) => <div key={s.storeId} className="split-store"><div><strong>{storeName(s.storeId)}</strong><b>{f.money(s.subtotal)}</b></div><p className="muted">{s.productIds.map(productName).join(", ")}</p></div>)}
           <label className="inline">Au plus<select value={settings.maxStores} onChange={(e) => updateSettings({ maxStores: Number(e.target.value) })}><option value={2}>2 magasins</option><option value={3}>3 magasins</option></select></label>
         </>}
@@ -138,6 +141,34 @@ function BasketPanel({ list }: { list: List }) {
       {b.unpricedProductIds.length > 0 && <p className="warn">Sans prix récent, non comptés : {b.unpricedProductIds.map(productName).join(", ")}.</p>}
       {b.freeTextCount > 0 && <p className="muted">{b.freeTextCount} article{b.freeTextCount > 1 ? "s" : ""} écrit{b.freeTextCount > 1 ? "s" : ""} à la main, non compté{b.freeTextCount > 1 ? "s" : ""}.</p>}
     </aside>
+  );
+}
+
+/** Rien n'est remplacé sans l'accord de la personne, et un échange s'annule. */
+function Swaps({ list, basket, swaps, mode, stale }: { list: List; basket: Basket; swaps: Swap[]; mode: "single" | "split"; stale: boolean }) {
+  const f = useFormat();
+  const [last, setLast] = useState<{ item: ListItem; name: string } | null>(null);
+  const change = useAction((v: { item: ListItem; productId: number; quantity: number; name: string | null }) =>
+    api(`/lists/${list.id}/items/${v.item.id}`, { method: "PATCH", body: { productId: v.productId, quantity: v.quantity } }), ["list", "basket"],
+  (_, v) => setLast(v.name ? { item: v.item, name: v.name } : null));
+  const describe = (p: { name: string; brand?: string | null; packQuantity?: number | null; unit?: ListItem["unit"] }, quantity: number) =>
+    `${quantity > 1 ? `${quantity} × ` : ""}${[p.name, p.brand, p.packQuantity && p.unit && formatPack(p.packQuantity, p.unit)].filter(Boolean).join(", ")}`;
+  const undoable = last && list.items.some((i) => i.id === last.item.id && i.productId !== last.item.productId);
+  const shown = swaps.flatMap((swap) => { const item = list.items.find((i) => i.id === swap.itemId); return item ? [{ swap, item }] : []; });
+  if (!shown.length && !undoable && !change.error) return null;
+  return (
+    <section className="swaps"><h3>Équivalents moins chers</h3>
+      <ErrorText error={change.error} />
+      {undoable && <div className="notice" role="status"><span>{last.name} est dans la liste à la place de {last.item.name}{last.item.brand && ` ${last.item.brand}`}.</span>
+        <button className="btn small" disabled={change.isPending} onClick={() => change.mutate({ item: last.item, productId: last.item.productId!, quantity: last.item.quantity, name: null })}>Annuler</button></div>}
+      <ul>{shown.map(({ swap, item }) => <li key={swap.itemId}>
+        <div><Link to={`/produit/${swap.product.id}`}>{describe(swap.product, swap.quantity)}</Link>
+          <span className="muted">au lieu de {describe(item, item.quantity)}</span>
+          <span><b>{f.money(swap.savings)} de moins</b>, total {f.money(swap.total)}{mode === "single" && swap.storeIds[0] !== basket.bestStoreId && ` chez ${basket.stores.find((s) => s.id === swap.storeIds[0])?.name}`}</span></div>
+        <button className="btn small" disabled={change.isPending || stale} aria-label={`Remplacer ${item.name} par ${swap.product.name} ${swap.product.brand}`}
+          onClick={() => change.mutate({ item, productId: swap.product.id, quantity: swap.quantity, name: [swap.product.name, swap.product.brand].filter(Boolean).join(" ") })}>Remplacer</button>
+      </li>)}</ul>
+    </section>
   );
 }
 

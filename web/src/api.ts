@@ -56,7 +56,13 @@ export interface List {
   id: string; name: string; role: "owner" | "editor"; inviteToken: string | null;
   members: { id: string; displayName: string; role: string }[]; items: ListItem[];
 }
+/** Échange proposé : le panier a été recalculé avec, « total » est celui que l'on obtient. */
+export interface Swap {
+  itemId: string; quantity: number; savings: number; total: number; storeIds: number[];
+  product: { id: number; name: string; brand: string; packQuantity: number; unit: Product["unit"] };
+}
 export interface Basket {
+  swaps: { single: Swap[]; split: Swap[] };
   singleStore: { storeId: number; knownTotal: number; estimatedTotal: number; knownCount: number; estimatedProductIds: number[]; travelCost: number; total: number }[];
   bestStoreId: number | null;
   split: { stores: { storeId: number; productIds: number[]; subtotal: number }[]; itemsTotal: number; travelCost: number; total: number } | null;

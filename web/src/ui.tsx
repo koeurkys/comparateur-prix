@@ -48,13 +48,13 @@ export const Empty = ({ title, children }: { title: string; children?: ReactNode
 export const Loading = () => <div className="skeletons" aria-busy="true" aria-label="Chargement">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>;
 
 /** Mutation qui rafraîchit ensuite les données citées. */
-export function useAction<V, R>(run: (v: V) => Promise<R>, refresh: string[], onDone?: (r: R) => void) {
+export function useAction<V, R>(run: (v: V) => Promise<R>, refresh: string[], onDone?: (r: R, v: V) => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: async (result) => {
+    onSuccess: async (result, variables) => {
       await Promise.all(refresh.map((key) => client.invalidateQueries({ queryKey: [key] })));
-      onDone?.(result);
+      onDone?.(result, variables);
     },
   });
 }

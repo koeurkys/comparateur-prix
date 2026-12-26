@@ -321,6 +321,15 @@ th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line
 .store-totals li > span { display: grid; }
 .store-totals b, .split-store b { font-weight: 600; white-space: nowrap; }
 .split-store { border-top: 1px solid var(--line); padding-top: 12px; }
+.swaps { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.swaps h3 { margin: 0; }
+.swaps ul { list-style: none; margin: 0; padding: 0; }
+.swaps li, .swaps .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.swaps li { padding: 8px 0; }
+.swaps li > div { display: grid; min-width: 0; line-height: 1.4; }
+.swaps li a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.swaps li b { color: var(--good); }
+.swaps .btn { flex-shrink: 0; }
 .members li { display: flex; justify-content: space-between; align-items: center; min-height: 52px; gap: 12px; }
 
 /* Carte, fenêtres et états */
