@@ -216,6 +216,38 @@ describe("listes", () => {
     expect(basket).toMatchObject({ bestStoreId: s1, itemCount: 2, freeTextCount: 1, splitSavings: 50, split: { total: 450 } });
     expect(basket.singleStore[0].total).toBe(500);
   });
+  it("propose un équivalent moins cher et le remplace sur demande", async () => {
+    const admin = await signUp(true);
+    const store = await addStore(admin, "Panier équivalents", { area: "Huahine" });
+    const dear = await addProduct(admin, "Lessive douce Alpha"), cheap = await addProduct(admin, "Lessive douce Beta"), other = await addProduct(admin, "Lessive noire");
+    await db.query("UPDATE products SET brand = split_part(name, ' ', 3) WHERE id = ANY($1)", [[dear, cheap]]);
+    for (const [p, amount] of [[dear, 900], [cheap, 600], [other, 100]]) await call("POST", "/api/prices", { productId: p, storeId: store, amount }, admin);
+    const id = (await call("POST", "/api/lists", { name: "Équivalents" }, admin)).body.id;
+    await call("POST", `/api/lists/${id}/items`, { productId: dear, quantity: 2 }, admin);
+    await call("POST", `/api/lists/${id}/items`, { label: "Fleurs" }, admin);
+    const basket = async () => (await call("GET", `/api/lists/${id}/basket?area=Huahine`, undefined, admin)).body;
+
+    const { swaps } = await basket();
+    expect(swaps.single).toHaveLength(1);
+    expect(swaps.single[0]).toMatchObject({ quantity: 2, savings: 600, total: 1200, product: { id: cheap, brand: "Beta" } });
+    expect(swaps.split[0]).toMatchObject({ savings: 600, total: 1200 });
+    const items = async () => (await call("GET", `/api/lists/${id}`, undefined, admin)).body.list.items;
+    const [item, label] = await items();
+    expect(swaps.single[0].itemId).toBe(item.id);
+
+    const replace = (itemId: string, productId: number, user = admin) => call("PATCH", `/api/lists/${id}/items/${itemId}`, { productId, quantity: 2 }, user);
+    expect((await replace(label.id, cheap)).status).toBe(404);
+    expect((await replace(item.id, 999_999)).status).toBe(404);
+    expect((await replace(item.id, cheap, await signUp())).status).toBe(404);
+    expect((await replace(item.id, cheap)).status).toBe(200);
+    expect((await items())[0]).toMatchObject({ id: item.id, productId: cheap, quantity: 2 });
+    const after = await basket();
+    expect(after.singleStore[0].total).toBe(1200);
+    expect(after.swaps).toEqual({ single: [], split: [] });
+
+    await call("POST", `/api/lists/${id}/items`, { productId: dear }, admin);
+    expect((await replace(item.id, dear)).status).toBe(409);
+  });
 });
 
 it("la démonstration se charge deux fois et se retire sans toucher au reste", async () => {

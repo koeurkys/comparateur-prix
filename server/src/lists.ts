@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { type BasketStore, optimizeBasket } from "./basket.js";
-import { distanceKm, type Position, searchProducts } from "./catalog.js";
+import { type BasketLine, type BasketStore, optimizeBasket } from "./basket.js";
+import { distanceKm, loadPrices, type Position, type ProductSummary, searchProducts } from "./catalog.js";
 import { type Db, type Queryable, transaction } from "./db.js";
+import { cheaperSwaps, type Item } from "./equivalents.js";
 import { AppError, notFound } from "./errors.js";
 
 /** Limite de l'offre gratuite, prête pour une offre premium. */
@@ -82,14 +83,24 @@ export async function addItem(db: Db, listId: string, userId: string, item: { pr
   });
 }
 
-export async function updateItem(db: Db, listId: string, userId: string, itemId: string, patch: { quantity?: number; checked?: boolean }) {
+export async function updateItem(db: Db, listId: string, userId: string, itemId: string, patch: { quantity?: number; checked?: boolean; productId?: number }) {
   await access(db, listId, userId);
+  if (patch.productId) await replaceable(db, listId, itemId, patch.productId);
   const { rowCount } = await db.query(
-    "UPDATE list_items SET quantity = COALESCE($3, quantity), checked = COALESCE($4, checked) WHERE id = $1 AND list_id = $2",
-    [itemId, listId, patch.quantity ?? null, patch.checked ?? null],
+    "UPDATE list_items SET quantity = COALESCE($3, quantity), checked = COALESCE($4, checked), product_id = COALESCE($5, product_id) WHERE id = $1 AND list_id = $2",
+    [itemId, listId, patch.quantity ?? null, patch.checked ?? null, patch.productId ?? null],
   );
   if (!rowCount) throw notFound("Article");
   await touch(db, listId);
+}
+
+/** Un article écrit à la main n'a pas d'équivalent, et un produit n'apparaît qu'une fois par liste. */
+async function replaceable(db: Queryable, listId: string, itemId: string, productId: number) {
+  const { rows } = await db.query<{ id: string; product_id: number | null }>(
+    "SELECT id, product_id FROM list_items WHERE list_id = $1 AND (id = $2 OR product_id = $3)", [listId, itemId, productId]);
+  if (!rows.some((r) => r.id === itemId && r.product_id !== null)) throw notFound("Article");
+  if (rows.some((r) => r.id !== itemId)) throw new AppError(409, "Ce produit est déjà dans la liste.");
+  if (!(await db.query("SELECT 1 FROM products WHERE id = $1", [productId])).rowCount) throw notFound("Produit");
 }
 
 export async function removeItem(db: Db, listId: string, userId: string, itemId: string) {
@@ -134,22 +145,39 @@ export async function estimateBasket(
     db.query("SELECT id, name, lat, lng FROM stores WHERE area = $1", [options.area]),
   ]);
   const byId = new Map(products.map((p) => [p.id, p]));
-  const result = optimizeBasket(
-    items.map((i) => ({
-      productId: i.productId, quantity: i.quantity,
-      prices: new Map((byId.get(i.productId)?.prices ?? []).filter((p) => p.current).map((p) => [p.storeId, p.amount])),
-    })),
-    stores.rows.map((s): BasketStore => ({
-      id: s.id, distanceKm: options.position && s.lat !== null && s.lng !== null ? distanceKm(options.position, s) : null,
-    })),
-    options.costPerKm, options.maxStores,
-  );
+  const current = (prices: ProductSummary["prices"] = []) => new Map(prices.filter((p) => p.current).map((p) => [p.storeId, p.amount]));
+  const lines = items.map((i): BasketLine => ({ productId: i.productId, quantity: i.quantity, prices: current(byId.get(i.productId)?.prices) }));
+  const places = stores.rows.map((s): BasketStore => ({
+    id: s.id, distanceKm: options.position && s.lat !== null && s.lng !== null ? distanceKm(options.position, s) : null,
+  }));
+  const result = optimizeBasket(lines, places, options.costPerKm, options.maxStores);
+
+  const candidates = await similarProducts(db, listId);
+  const prices = await loadPrices(db, candidates.map((c) => c.id), null, new Date(), options.area);
+  const swaps = cheaperSwaps(items.map((i) => ({ id: i.productId, name: i.name, brand: i.brand, packQuantity: i.packQuantity, unit: i.unit })),
+    candidates, lines, new Map([...prices].map(([id, list]) => [id, current(list)])), places, options.costPerKm, options.maxStores, result);
+  const describe = (list: typeof swaps.single) => list.map(({ from, to, ...swap }) => ({
+    ...swap, itemId: items.find((i) => i.productId === from)!.id as string, product: candidates.find((c) => c.id === to)! }));
   return {
     ...result,
+    swaps: { single: describe(swaps.single), split: describe(swaps.split) },
     itemCount: items.length,
     // Articles libres : comptés à part pour que le total ne paraisse pas complet.
     freeTextCount: list.items.filter((i) => !i.productId && !i.checked).length,
     stores: stores.rows.map((s) => ({ id: s.id as number, name: s.name as string })),
     products: products.map((p) => ({ id: p.id, name: p.name, brand: p.brand })),
   };
+}
+
+/** Produits au nom proche de ceux à acheter, absents de la liste. Un produit de démonstration ne remplace jamais un vrai. */
+async function similarProducts(db: Db, listId: string): Promise<Item[]> {
+  const { rows } = await db.query(
+    `SELECT DISTINCT q.id, q.name, q.brand, q.quantity AS "packQuantity", q.unit
+     FROM list_items i JOIN products p ON p.id = i.product_id
+     JOIN products q ON q.category_id = p.category_id AND q.unit = p.unit AND q.is_demo = p.is_demo
+       AND similarity(normalize_text(q.name), normalize_text(p.name)) > 0.3
+     WHERE i.list_id = $1 AND NOT i.checked
+       AND NOT EXISTS (SELECT 1 FROM list_items x WHERE x.list_id = $1 AND x.product_id = q.id)
+     ORDER BY q.id LIMIT 2000`, [listId]);
+  return rows;
 }

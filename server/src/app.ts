@@ -411,7 +411,7 @@ export async function buildApp(db: Db, options: { logger?: boolean; rateLimit?: 
   });
   app.patch("/api/lists/:id/items/:itemId", async (req) => {
     const user = auth.requireUser(req);
-    const patch = z.object({ quantity: z.number().int().min(1).max(999).optional(), checked: z.boolean().optional() }).parse(req.body);
+    const patch = z.object({ quantity: z.number().int().min(1).max(999).optional(), checked: z.boolean().optional(), productId: id.optional() }).parse(req.body);
     await lists.updateItem(db, uuid(req), user.id, uuid(req, "itemId"), patch);
     return { ok: true };
   });

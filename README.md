@@ -10,6 +10,7 @@ Application pour rechercher un produit, comparer son prix entre les magasins de 
 - Signalement de prix, avec détection des doublons et des prix aberrants
 - Listes de courses partagées et synchronisées
 - Estimation du panier dans un magasin ou réparti sur plusieurs, trajets compris si on le souhaite
+- Équivalents moins chers dans le panier : même produit, autre marque ou autre format, avec le nouveau total
 - Carte des magasins et distances
 - Lecture d'un code-barres avec l'appareil photo
 - Suivi d'un prix : une alerte dans l'application, et sur l'appareil si la personne l'accepte, quand un prix vérifié baisse ou atteint le montant voulu
